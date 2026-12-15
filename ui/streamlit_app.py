@@ -262,6 +262,24 @@ def _keep_page() -> None:
     st.session_state._last_page = st.session_state.page
 
 
+def local_ts(value: str | None, seconds: bool = False) -> str:
+    """Show a stored UTC timestamp in this computer's local time zone (storage and logs stay UTC)."""
+    if not value:
+        return ""
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return str(value)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone().strftime("%Y-%m-%d %H:%M:%S" if seconds else "%Y-%m-%d %H:%M")
+
+
+def local_tz_label() -> str:
+    off = datetime.now().astimezone().strftime("%z")  # e.g. +0530
+    return f"UTC{off[:3]}:{off[3:]}" if off else "local"
+
+
 # ------------------------------------------------------------------ sidebar: sign in / out
 def sidebar_auth(users: dict) -> None:
     user = st.session_state.get("user")
@@ -304,7 +322,7 @@ def sidebar_llm(health: dict) -> None:
         dot = "🟢" if active.get("provider") == key else "⚪"
         st.markdown(f"{dot} **{label}**  \n&nbsp;&nbsp;&nbsp;&nbsp;`{model}` · {avail}")
     if active.get("source") == "last_call":
-        st.caption(f"🟢 = served the last LLM call ({active.get('at', '')[-8:]})."
+        st.caption(f"🟢 = served the last LLM call ({local_ts(active.get('at'), True)[-8:]})."
                    + (f" Fallback reason: {active['fallback_reason'][:120]}" if active.get("fallback_reason") else ""))
     else:
         st.caption("🟢 = will serve the next call (no LLM call yet in this mode).")
@@ -690,6 +708,68 @@ def run_triage_with_timeline(cid: str) -> dict | None:
     return res
 
 
+def run_batch_triage(claim_ids: list[str]) -> None:
+    """Triage several claims one after another, showing every claim's live status, then keep a summary."""
+    results: list[dict] = []
+    with st.status(f"Triaging {len(claim_ids)} claims", expanded=True) as box:
+        lines = {cid: st.empty() for cid in claim_ids}
+        for cid in claim_ids:
+            lines[cid].markdown(f"⏸️ {theme.badge(cid)} waiting", unsafe_allow_html=True)
+        prog = st.progress(0.0)
+        for i, cid in enumerate(claim_ids):
+            lines[cid].markdown(f"⏳ {theme.badge(cid)} running Intake → Policy RAG → Clinician brief …",
+                                unsafe_allow_html=True)
+            res, err = api("POST", f"/api/v1/triage/{cid}")
+            if err:
+                results.append({"Claim": cid, "Result": "❌ failed", "Draft": "—", "Status": err[:80],
+                                "Time (s)": None, "Determination": "—"})
+                lines[cid].markdown(f"❌ {theme.badge(cid)} failed: {html.escape(err[:120])}", unsafe_allow_html=True)
+            else:
+                rec = REC_LABEL.get(res["memo"]["recommendation"], res["memo"]["recommendation"])
+                stat = STATUS_LABEL.get(res["status"], res["status"])
+                secs = round(res["processing_ms"] / 1000, 1)
+                results.append({"Claim": cid, "Result": "✅ done", "Draft": rec, "Status": stat, "Time (s)": secs,
+                                "Determination": res["determination_id"]})
+                lines[cid].markdown(f"✅ {theme.badge(cid)} done · {html.escape(rec)} · {html.escape(stat)} · {secs} s",
+                                    unsafe_allow_html=True)
+            prog.progress((i + 1) / len(claim_ids), text=f"{i + 1} of {len(claim_ids)} done")
+        ok = sum(r["Result"].startswith("✅") for r in results)
+        box.update(label=f"Triaged {ok} of {len(claim_ids)} claims", state="complete" if ok == len(claim_ids) else "error",
+                   expanded=False)
+    cached_health.clear()
+    cached_dets.clear()
+    st.session_state["batch_result"] = results
+    st.session_state.pop("queue_result", None)
+    st.rerun()
+
+
+def render_batch_result() -> None:
+    results = st.session_state.get("batch_result")
+    if not results:
+        return
+    ok = sum(r["Result"].startswith("✅") for r in results)
+    h_l, h_r = st.columns([5, 1])
+    h_l.markdown(f'<div class="ap-section">Batch triage · {ok} of {len(results)} done · '
+                 + " ".join(theme.badge(r["Claim"]) for r in results) + "</div>", unsafe_allow_html=True)
+    if h_r.button("✖ Close", key="close_batch_result", width="stretch"):
+        st.session_state.pop("batch_result", None)
+        st.rerun()
+    st.dataframe(results, width="stretch", hide_index=True, row_height=_row_h())
+    st.caption("Open HITL review to read each memo and sign.")
+
+
+def click_tile(col, group: str, name: str, label: str, value, help: str | None = None) -> None:
+    """A metric card that works as a filter button. Click selects it (highlighted); click again clears it.
+    ``help`` documents the tile in code; it is not rendered because the invisible button covers the card."""
+    state_key = f"{group}_tile"
+    active = st.session_state.get(state_key) == name
+    with col.container(key=f"tile_{group}_{name}__{'on' if active else 'off'}"):
+        st.metric(label, value)
+        if st.button(f"{'Clear' if active else 'Show'} {label}", key=f"tilebtn_{group}_{name}"):
+            st.session_state[state_key] = None if active else name
+            st.rerun()
+
+
 def page_queue() -> None:
     claims, err = cached_claims(st.session_state.token)
     if err:
@@ -702,16 +782,21 @@ def page_queue() -> None:
         d = latest.get(c["claim_id"], {})
         rows.append({"Claim": c["claim_id"], "Payer": c["payer_id"], "Plan": c["plan_tier"],
                      "Urgency": "🚨 urgent" if c["urgency"] == "urgent" else c["urgency"],
+                     "Source": c.get("source_format", "JSON"),
                      "CPT": ", ".join(c["procedure_codes"]), "ICD-10": ", ".join(c["diagnosis_codes"]) or "—",
                      "Patient token": c["patient_token"], "Draft": REC_LABEL.get(d.get("recommendation"), "—"),
                      "Status": STATUS_LABEL.get(d.get("status"), "Not triaged"),
                      "Deadline": sla_label(sla_hours_left(d)) if d else "—"})
-    m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("Visible claims", len(claims))
-    m2.metric("Not triaged", sum(r["Status"] == "Not triaged" for r in rows))
-    m3.metric("Needs sign-off", sum(r["Status"].endswith("Needs sign-off") for r in rows))
-    m4.metric("Urgent", sum(c["urgency"] == "urgent" for c in claims))
-    m5.metric("Due < 24 h", sum(r["Deadline"].startswith(("🟠", "🔴")) for r in rows))
+    tile_filters = {
+        "all": ("Visible claims", lambda r: True),
+        "untriaged": ("Not triaged", lambda r: r["Status"] == "Not triaged"),
+        "signoff": ("Needs sign-off", lambda r: r["Status"].endswith("Needs sign-off")),
+        "urgent": ("Urgent", lambda r: "urgent" in r["Urgency"]),
+        "due": ("Due < 24 h", lambda r: r["Deadline"].startswith(("🟠", "🔴"))),
+    }
+    for col, (name, (label, fn)) in zip(st.columns(5), tile_filters.items()):
+        click_tile(col, "queue", name, label, sum(fn(r) for r in rows), help=f"Click to show only: {label}")
+    tile = st.session_state.get("queue_tile")
 
     f1, f2, f3, f4 = st.columns([2, 1, 1.4, 1])
     q = f1.text_input("Search", placeholder="Claim, CPT, ICD-10 or token", label_visibility="collapsed")
@@ -723,16 +808,25 @@ def page_queue() -> None:
     view = [r for r in rows
             if (not q or q.lower() in " ".join(str(v) for v in r.values()).lower())
             and (not payers or r["Payer"] in payers) and (not statuses or r["Status"] in statuses)
-            and (not urgent_only or "urgent" in r["Urgency"])]
+            and (not urgent_only or "urgent" in r["Urgency"])
+            and (not tile or tile_filters[tile][1](r))]
+    if tile and tile != "all":
+        st.markdown(f"Tile filter: {theme.badge(tile_filters[tile][0])} · click the tile again to clear",
+                    unsafe_allow_html=True)
     st.caption(f"Showing {len(view)} of {len(rows)} · ReBAC-filtered by payer · patient identity shown as vault tokens"
-               " · click a row to select it · deadlines: 72 h urgent, 7 days standard (CMS-0057-F)")
-    sel = st.dataframe(view, width="stretch", hide_index=True, on_select="rerun", selection_mode="single-row",
+               " · tick one or more rows to select them · deadlines: 72 h urgent, 7 days standard (CMS-0057-F)")
+    sel = st.dataframe(view, width="stretch", hide_index=True, on_select="rerun", selection_mode="multi-row",
                        key="queue_table", row_height=_row_h())
-    picked = sel.selection.rows[0] if sel and sel.selection.rows else 0
-    cid = view[min(picked, len(view) - 1)]["Claim"] if view else None
+    picked = [view[i]["Claim"] for i in (sel.selection.rows if sel else []) if i < len(view)]
+    selected = picked  # nothing is selected until the user ticks a row
+    if selected:
+        label = "Selected claims" if len(selected) > 1 else "Selected claim"
+        st.markdown(f"{label} ({len(selected)}): " + " ".join(theme.badge(c) for c in selected),
+                    unsafe_allow_html=True)
+    elif view:
+        st.markdown('<span class="ap-muted">No claim selected · tick one or more rows to triage them, '
+                    'or use <b>Triage all shown</b>.</span>', unsafe_allow_html=True)
     col_a, col_b, col_c = st.columns([1.2, 1.2, 1])
-    if cid:
-        st.markdown(f"Selected claim: {theme.badge(cid)}", unsafe_allow_html=True)
     if view:
         buf = io.StringIO()
         writer = csv.DictWriter(buf, fieldnames=list(view[0]))
@@ -740,20 +834,22 @@ def page_queue() -> None:
         writer.writerows(view)
         col_c.download_button("⬇️ Export CSV", buf.getvalue().encode("utf-8-sig"), file_name="claims_queue.csv",
                               mime="text/csv", width="stretch")
-    if cid and col_a.button(f"▶ Run 3-agent triage on {cid}", type="primary", width="stretch"):
-        res = run_triage_with_timeline(cid)
-        if res:
-            # keep the result across reruns (downloads, what-if, tabs) instead of losing it on the next click
-            st.session_state["queue_result"] = res
-            st.rerun()
+    run_label = ("▶ Run 3-agent triage (select a claim)" if not selected
+                 else f"▶ Run 3-agent triage on {selected[0]}" if len(selected) == 1
+                 else f"▶ Triage {len(selected)} selected claims")
+    if col_a.button(run_label, type="primary", width="stretch", disabled=not selected):
+        if len(selected) == 1:
+            res = run_triage_with_timeline(selected[0])
+            if res:
+                # keep the result across reruns (downloads, what-if, tabs) instead of losing it on the next click
+                st.session_state["queue_result"] = res
+                st.session_state.pop("batch_result", None)
+                st.rerun()
+        else:
+            run_batch_triage(selected)
     if view and col_b.button(f"Triage all {len(view)} shown", width="stretch"):
-        prog = st.progress(0.0)
-        for i, r in enumerate(view):
-            api("POST", f"/api/v1/triage/{r['Claim']}")
-            prog.progress((i + 1) / len(view), text=f"{r['Claim']} done")
-        cached_health.clear()
-        cached_dets.clear()
-        st.success("Done. Open the HITL review section.")
+        run_batch_triage([r["Claim"] for r in view])
+    render_batch_result()
     last = st.session_state.get("queue_result")
     if last:
         h_l, h_r = st.columns([5, 1])
@@ -845,7 +941,7 @@ def _memo_diff(old: dict, new: dict) -> list[dict]:
 def render_history(claim_id: str, all_dets: list[dict], current_id: str) -> None:
     runs = sorted([d for d in all_dets if d["claim_id"] == claim_id], key=_run_key, reverse=True)
     with st.expander(f"🕘 Decision history · {len(runs)} run(s) for {claim_id}"):
-        st.dataframe([{"When (UTC)": d["created_at"][:16].replace("T", " "), "Run": d["id"],
+        st.dataframe([{f"When ({local_tz_label()})": local_ts(d["created_at"]), "Run": d["id"],
                        "Draft": REC_LABEL.get(d["recommendation"], d["recommendation"]),
                        "Confidence": f"{float((d.get('memo') or {}).get('confidence') or 0):.0%}",
                        "Drafted by": PROVIDER_LABELS.get(((d.get("memo") or {}).get("llm") or {}).get("provider"), "—"),
@@ -860,10 +956,10 @@ def render_history(claim_id: str, all_dets: list[dict], current_id: str) -> None
         newer_default = ids.index(current_id) if current_id in ids else 0
         c1, c2 = st.columns(2)
         newer = c1.selectbox("Newer run", ids, index=newer_default, key=f"diff_new_{claim_id}",
-                             format_func=lambda i: f"{by_id[i]['created_at'][:16].replace('T', ' ')} · {i}")
+                             format_func=lambda i: f"{local_ts(by_id[i]['created_at'])} · {i}")
         older_opts = [i for i in ids if i != newer]
         older = c2.selectbox("Compare with", older_opts, key=f"diff_old_{claim_id}",
-                             format_func=lambda i: f"{by_id[i]['created_at'][:16].replace('T', ' ')} · {i}")
+                             format_func=lambda i: f"{local_ts(by_id[i]['created_at'])} · {i}")
         rows = _memo_diff(by_id[older], by_id[newer])
         changed = sum(1 for r in rows if r[""])
         st.caption(f"{changed} difference(s) · 🔸 = changed")
@@ -900,7 +996,7 @@ def page_review() -> None:
         return
     rec_icon = {"APPROVE": "✅", "DENY": "⛔", "PEND_FOR_INFO": "⏳"}
     options = {f"{rec_icon.get(d['recommendation'], '•')} {d['claim_id']} · {d['recommendation']} · "
-               f"{d['created_at'][:16].replace('T', ' ')} · {d['id']}"
+               f"{local_ts(d['created_at'])} · {d['id']}"
                + (f" · {sla_label(sla_hours_left(d))}" if d["status"] != "FINALIZED" else ""): d["id"]
                for d in sorted(dets, key=lambda d: sla_hours_left(d) if sla_hours_left(d) is not None else 1e9)}
     c_pick, c_reveal = st.columns([3, 1])
@@ -921,7 +1017,7 @@ def page_review() -> None:
         st.info("🗂️ This draft was replaced by a newer triage run of the same claim. Sign the latest run instead.")
         return
     if det["status"] == "FINALIZED":
-        st.success(f"✔️ Signed by {det['decided_by']} → {det['decision']} ({det['decided_at']}): {det['decision_comment']}")
+        st.success(f"✔️ Signed by {det['decided_by']} → {det['decision']} ({local_ts(det['decided_at'])} {local_tz_label()}): {det['decision_comment']}")
         return
     st.markdown('<div class="ap-section">🩺 Clinician sign-off</div>', unsafe_allow_html=True)
     with st.form("decision", border=True):
@@ -949,6 +1045,50 @@ def _bar(counts: dict, label: str, value: str = "Count") -> None:
                  color=theme.primary())
 
 
+def _det_rows(items: list[dict]) -> list[dict]:
+    return [{"Claim": d["claim_id"], "Determination": d["id"], "Payer": d["payer_id"],
+             "Draft": REC_LABEL.get(d["recommendation"], d["recommendation"]),
+             "Status": STATUS_LABEL.get(d["status"], d["status"]),
+             "Decision": REC_LABEL.get(d.get("decision"), "—") if d.get("decision") else "—",
+             "Drafted by": PROVIDER_LABELS.get(d["memo"]["llm"]["provider"], d["memo"]["llm"]["provider"]),
+             "Triage (s)": round((d["memo"].get("processing_ms") or 0) / 1000, 1),
+             "Grounded": f"{d['memo']['groundedness']['score']:.0%}",
+             "Needs clinician": "yes" if d["requires_clinician_hitl"] else "no"} for d in items]
+
+
+def _insights_detail(tile: str | None, dets: list[dict], overrides: list[dict]) -> None:
+    if not tile:
+        st.caption("Tip: click any tile to list the determinations behind it.")
+        return
+    if tile == "phi":
+        events, err = api("GET", "/api/v1/audit/events", params={"limit": 2000})
+        hits = [e for e in (events or []) if e.get("detection", {}).get("rule_id") == "L2-PII-LATE-MASK"]
+        with st.container(border=True):
+            st.markdown("**PHI late-mask events**")
+            if err:
+                st.caption("Your role cannot read the audit log.")
+            elif not hits:
+                st.success("None: no PHI reached the final gate. Intake tokenised everything.")
+            else:
+                st.dataframe([{f"time ({local_tz_label()})": local_ts(e["timestamp"], True), "principal": e["principal"],
+                               "entity types": ", ".join(e["details"].get("entity_types", []))} for e in hits],
+                             width="stretch", hide_index=True)
+        return
+    titles = {"all": "All current determinations", "time": "Slowest triage first",
+              "ground": "Least grounded first", "denials": "Draft denials", "overrides": "Clinician overrides"}
+    items = {"all": dets,
+             "time": sorted(dets, key=lambda d: -(d["memo"].get("processing_ms") or 0)),
+             "ground": sorted(dets, key=lambda d: d["memo"]["groundedness"]["score"]),
+             "denials": [d for d in dets if d["recommendation"] == "DENY"],
+             "overrides": overrides}[tile]
+    with st.container(border=True):
+        st.markdown(f"**{titles[tile]}** · {len(items)} · click the tile again to close")
+        if items:
+            st.dataframe(_det_rows(items), width="stretch", hide_index=True, row_height=_row_h())
+        else:
+            st.caption("Nothing to show.")
+
+
 def page_insights() -> None:
     k, err = api("GET", "/api/v1/kpis")
     dets, err2 = cached_dets(st.session_state.token)
@@ -964,13 +1104,18 @@ def page_insights() -> None:
     open_dets = [d for d in dets if d["status"] != "FINALIZED"]
     left = [sla_hours_left(d) for d in open_dets]
     m = st.columns(6)
-    m[0].metric("Determinations", k["determinations"])
-    m[1].metric("Avg triage time", f"{(k['avg_triage_ms'] or 0) / 1000:.1f} s")
-    m[2].metric("Groundedness", f"{(k['avg_groundedness'] or 0):.0%}")
-    m[3].metric("HITL on denials", f"{k['denials_with_hitl_pct']:.0f}%")
-    m[4].metric("Overrides", f"{len(overrides)}/{len(finalized)}" if finalized else "—",
-                help="Signed determinations where the clinician's decision differs from the AI draft.")
-    m[5].metric("PHI late masks", k["phi_late_mask_events"], help="PHI caught by the final gate before an LLM call. Target 0: PHI is tokenised at intake.")
+    click_tile(m[0], "ins", "all", "Determinations", k["determinations"], help="Click to list all current determinations")
+    click_tile(m[1], "ins", "time", "Avg triage time", f"{(k['avg_triage_ms'] or 0) / 1000:.1f} s",
+               help="Click to list determinations, slowest first")
+    click_tile(m[2], "ins", "ground", "Groundedness", f"{(k['avg_groundedness'] or 0):.0%}",
+               help="Click to list determinations, least grounded first")
+    click_tile(m[3], "ins", "denials", "HITL on denials", f"{k['denials_with_hitl_pct']:.0f}%",
+               help="Click to list draft denials and whether they need a clinician")
+    click_tile(m[4], "ins", "overrides", "Overrides", f"{len(overrides)}/{len(finalized)}" if finalized else "—",
+               help="Signed determinations where the clinician's decision differs from the AI draft. Click to list them.")
+    click_tile(m[5], "ins", "phi", "PHI late masks", k["phi_late_mask_events"],
+               help="PHI caught by the final gate before an LLM call. Target 0: PHI is tokenised at intake. Click to list the events.")
+    _insights_detail(st.session_state.get("ins_tile"), dets, overrides)
 
     c1, c2, c3 = st.columns(3)
     with c1:
@@ -1104,7 +1249,7 @@ def page_audit() -> None:
         st.warning(err)
         return
     st.caption("Sigma-style SIEM events (logs/siem_events.jsonl). OTel spans are in logs/otel_spans.jsonl.")
-    st.dataframe([{"time": e["timestamp"], "rule": e["detection"]["rule_id"], "layer": e["detection"]["layer"],
+    st.dataframe([{f"time ({local_tz_label()})": local_ts(e["timestamp"], True), "rule": e["detection"]["rule_id"], "layer": e["detection"]["layer"],
                    "control": e["detection"]["control"], "level": e["level"], "action": e["action"],
                    "principal": e["principal"], "details": json.dumps(e["details"])[:160]} for e in events],
                  width="stretch", hide_index=True)
@@ -1219,7 +1364,7 @@ def page_admin() -> None:
     for col, name, label in ((cols[0], "claude", "Claude (primary)"), (cols[1], "ollama", "Ollama (fallback)")):
         p = sx["providers"][name]
         with col.container(border=True):
-            state = "🟢 enabled" if p["enabled"] else (f"🔴 disabled until {p['until'][:16].replace('T', ' ')} UTC" if p["until"]
+            state = "🟢 enabled" if p["enabled"] else (f"🔴 disabled until {local_ts(p['until'])} {local_tz_label()}" if p["until"]
                                                       else "🔴 disabled until re-enabled")
             st.markdown(f"**{label}** · {state}" + (f"  \nReason: {p['reason']}" if p.get("reason") else ""))
             with st.form(f"prov_{name}"):

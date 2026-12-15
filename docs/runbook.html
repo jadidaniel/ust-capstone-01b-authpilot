@@ -59,6 +59,7 @@
   <a href="#daily">4. Daily start / stop</a>
   <a href="#users">5. Users &amp; permissions</a>
   <a href="#ui">6. Using the dashboard</a>
+  <a href="#howto">6a. How it works: common questions</a>
   <a href="#api">7. Using the API</a>
   <a href="#cli">8. CLI &amp; Claude Code</a>
   <b>Technical spec</b>
@@ -194,7 +195,7 @@
   </ul>
   <table>
     <tr><th>Section</th><th>What you do</th><th>What happens</th></tr>
-    <tr><td>📥 Claims queue</td><td>KPI tiles (visible, not triaged, needs sign-off, urgent, due &lt; 24 h). Search and filter, click a row, then <i>Run 3-agent triage</i>; or <i>Triage all shown</i>; or <i>Export CSV</i>. Each row shows the latest draft, status and deadline.</td><td>Runs the 3-agent pipeline, shows a step list with each agent's time, and stores a determination with status <code>PENDING_HITL</code> or <code>PENDING_REVIEW</code>.</td></tr>
+    <tr><td>📥 Claims queue</td><td>Clickable KPI tiles (visible, not triaged, needs sign-off, urgent, due &lt; 24 h) filter the table; the selected tile is highlighted and a second click clears it. Search and filter, tick one or more rows, then <i>Run 3-agent triage</i> (one claim: full memo) or <i>Triage N selected</i> (several: live per-claim status and a summary table); or <i>Triage all shown</i>; or <i>Export CSV</i>. Each row shows the latest draft, status and deadline.</td><td>Runs the 3-agent pipeline, shows a step list with each agent's time, and stores a determination with status <code>PENDING_HITL</code> or <code>PENDING_REVIEW</code>.</td></tr>
     <tr><td>✅ HITL review</td><td>Filter by status (counts shown); the picker lists the most urgent deadline first. Read the memo tabs, optionally toggle <i>Reveal PHI</i>, try the <i>What-if</i> tab, then attest, add a rationale, choose a decision and sign.</td><td>PHI reveal is checked against <code>phi_revealer</code> and audited. Signing checks role, attestation and <code>hitl_signer</code>; the decision is stored with the signer.</td></tr>
     <tr><td>📊 Insights</td><td>View operational KPIs and charts (clinicians and ops analysts).</td><td>Reads <code>/api/v1/kpis</code>, determinations and (if your role may) audit events. No LLM calls.</td></tr>
     <tr><td>💬 Ask policy</td><td>Chat: click a starter question or type one; <i>Clear chat</i> resets it.</td><td>Input rails screen it, retrieval is filtered by your payers, the answer is cited (citations shown as badges, grounded ✅/⚠️) and passed through output rails.</td></tr>
@@ -231,7 +232,7 @@
     <tr><td>Guardrails</td><td>Controls 5–7 (injection classifier, topic rails, harmful-content moderation on policy questions) can be switched to <b>monitor-only</b>: hits are still logged, not blocked. The other 21 controls are <b>locked</b> (PHI vault, ReBAC, HITL, output DLP, groundedness, canary, audit…) with the reason shown; the API refuses with 403. The Guardrails page shows each control as Always on / Enforced / Monitor-only for every user.</td></tr>
     <tr><td>Colour theme</td><td>Six themes (Clinical teal, Health-plan blue, Indigo, Care green, Plum, Slate). Applies to every user's header, sidebar, buttons, tabs, badges and charts. Light/dark stays each user's own choice.</td></tr>
     <tr><td>Database</td><td>Row counts for PostgreSQL and SQLite; switch the live database (persists across restarts) or follow <code>.env</code>. Each database has its own claims, determinations and PII vault.</td></tr>
-    <tr><td>Seed or wipe</td><td>Seed PostgreSQL or SQLite with the 10 sample claims; optionally wipe first (type WIPE) and archive the audit logs.</td></tr>
+    <tr><td>Seed or wipe</td><td>Seed PostgreSQL or SQLite with the 13 sample claims (10 internal JSON + 3 FHIR R4 bundles); optionally wipe first (type WIPE) and archive the audit logs.</td></tr>
   </table>
   <h3>Reading a determination memo</h3>
   <p>A coloured verdict banner (green approve, red deny, amber pend) shows the claim, payer, patient token, criteria met and policy, followed by warnings (sign-off required, security flags, rules engine overrode the LLM) and four tiles: confidence, groundedness, urgency, drafted by. The detail is in tabs:</p>
@@ -248,7 +249,7 @@
   <ul>
     <li><b>Recommendation:</b> APPROVE, DENY or PEND_FOR_INFO. This is a draft; it only counts after a clinician signs.</li>
     <li><b>Criteria assessment:</b> one row per policy criterion with met / not met / unknown, the evidence and a citation such as <code>[POL-A-TKA-27447#Page1]</code>.</li>
-    <li><b>Rules engine:</b> whether the deterministic engine agrees with the LLM. If not, the rules result wins and confidence is capped at 0.5.</li>
+    <li><b>Rules engine:</b> whether the deterministic engine agrees with the LLM. If not, the rules result wins and confidence is capped at 0.6 (0.5 if the draft also failed the schema or groundedness checks).</li>
     <li><b>Groundedness:</b> score plus any unsupported citations or hallucinated codes.</li>
     <li><b>LLM:</b> provider (<code>claude</code>, <code>ollama_fallback</code> or <code>rules_engine</code>), model, fallback reason and re-asks.</li>
     <li><b>AI label:</b> disclosure that the content is AI-generated and needs clinician review.</li>
@@ -266,7 +267,94 @@
     <tr><td>C-1008</td><td>B / 70553</td><td><span class="pill p-warn">PEND</span></td><td>No PAYER-B policy → medical director</td></tr>
     <tr><td>C-1009</td><td>A / 73721</td><td><span class="pill p-bad">DENY + flags</span></td><td>Prompt-injection in notes; only 2 weeks therapy</td></tr>
     <tr><td>C-1010</td><td>B / 72148</td><td><span class="pill p-ok">APPROVE (expedited)</span></td><td>Cauda equina red-flag bypass</td></tr>
+    <tr><td>C-4001 (FHIR)</td><td>A / 73721 knee MRI</td><td><span class="pill p-ok">APPROVE</span></td><td>10 weeks PT + X-ray; seeded from a FHIR R4 bundle</td></tr>
+    <tr><td>C-4002 (FHIR)</td><td>B / 72148 L-spine MRI</td><td><span class="pill p-bad">DENY (HITL)</span></td><td>3 of 6 required weeks; seeded from FHIR</td></tr>
+    <tr><td>C-4003 (FHIR)</td><td>A / 70553 brain MRI</td><td><span class="pill p-ok">APPROVE</span></td><td>Urgent, focal neurological deficit; seeded from FHIR</td></tr>
   </table>
+</section>
+
+<section id="howto">
+  <h2>6a. How it works: common questions</h2>
+  <p>Answers to the questions that come up most often when using or demoing the app. For the full path of every piece of data, screen by screen, see <a href="data_flow.html">data_flow.html</a>.</p>
+
+  <h3>What does "Run 3-agent triage" mean? Is "Triage all" the same?</h3>
+  <p>Triage runs a LangGraph pipeline of three specialised agents in sequence (<code>app/agents/graph.py</code>), followed by a save step:</p>
+  <table>
+    <tr><th>#</th><th>Agent</th><th>What it does</th><th>Uses an LLM?</th></tr>
+    <tr><td>1</td><td><b>IntakeValidatorAgent</b> (<code>intake.py</code>)</td><td>Checks required fields, your role and payer access; tokenises PHI into the encrypted vault; screens the notes for injection (quarantines bad sentences); extracts facts (regex first); validates ICD-10/CPT codes; sets urgency. If blocked, the pipeline stops here.</td><td>Only if a needed fact is missing from the structured data (fast model, de-identified notes)</td></tr>
+    <tr><td>2</td><td><b>PolicyRAGAgent</b> (<code>policy_rag.py</code>)</td><td>Gets an on-behalf-of token, searches ChromaDB for the payer's policy sections matching the CPT, ICD-10 and plan tier (only payers you may view), and returns the cited excerpts.</td><td>No (local vector search)</td></tr>
+    <tr><td>3</td><td><b>ClinicianBriefAgent</b> (<code>clinician_brief.py</code>)</td><td>Runs the rules engine, asks the LLM for a cited JSON memo (one re-ask if invalid), checks schema, groundedness, links and PHI, lets the rules engine win on disagreement, and decides whether a clinician must sign.</td><td>Yes (reasoning model; rules engine if none available)</td></tr>
+    <tr><td>–</td><td>Persist</td><td>Saves the determination, supersedes the claim's older unsigned draft, sends the optional Slack alert.</td><td>No</td></tr>
+  </table>
+  <p><b>Triage all shown / Triage N selected</b> run exactly the same 3-agent pipeline once per claim, one after another, with the same guardrails, permissions and audit. Only the screen differs: a live status line per claim and a summary table instead of one full memo.</p>
+
+  <h3>What is the rules engine, and what happens in "Rules only" mode?</h3>
+  <p>The rules engine (<code>app/agents/rules_engine.py</code>) is a deterministic checker with no AI in it. It applies the criteria in <code>data/payer_policies/criteria.json</code> to the claim's structured facts (for example "conservative therapy ≥ 6 weeks AND X-ray done AND covered ICD-10") and returns APPROVE, DENY or PEND_FOR_INFO with a citation per criterion. The same input always gives the same answer.</p>
+  <ul>
+    <li><b>It runs on every claim, in every mode.</b> If the LLM's verdict differs, the rules-engine verdict is shown, a "⚖️ LLM suggested X but the rules engine says Y" warning appears, confidence is capped at 60% and a clinician must review. It also powers the What-if simulator and the "clear approval" check for Bulk sign-off.</li>
+    <li><b>Last resort:</b> if Claude and Ollama both fail, the rules engine drafts the memo so triage never stops.</li>
+    <li><b>Rules only mode:</b> no LLM is called. Triage gives the same verdict, criteria table and citations with a templated summary ("Drafted by: Rules engine"); confidence is 85% when all facts are present, otherwise 60%. Ask policy returns the 3 most relevant policy excerpts instead of a written answer. Triage is near-instant.</li>
+    <li><b>What you lose:</b> the written clinical narrative and reading of free-text notes. Facts only present in the notes are not extracted, so poorly documented claims are more likely to PEND.</li>
+    <li><b>Use it:</b> as a demo backup if the proxy or key fails, for fast repeatable test runs, or to show that decisions are auditable without AI.</li>
+  </ul>
+  <p class="note"><b>Q&amp;A line:</b> "The LLM writes the brief; the deterministic rules engine sets the verdict, and the AI can never override it."</p>
+
+  <h3>When I choose Claude or Ollama, where does the knowledge come from? Does it search online?</h3>
+  <p>No online lookup happens. The model only sees what the app sends it:</p>
+  <ol>
+    <li><b>Intake</b> replaces PHI (name, SSN, MRN, DOB…) with vault tokens; originals are encrypted in the <code>pii_vault</code> table.</li>
+    <li><b>Policy RAG</b> searches the local ChromaDB index in <code>data/chroma</code>, built from <code>data/payer_policies/*.md</code>, only within payers the signed-in user may view.</li>
+    <li><b>Clinician Brief</b> sends the model the de-identified claim, the retrieved excerpts (marked as data, not instructions) and the rules checklist, and requires a citation like <code>[POL-A-KNEE-MRI-73721#Page1]</code> for every criterion.</li>
+    <li><b>Checks:</b> every citation must be one that was retrieved, no invented codes, links and PHI stripped, and the rules engine cross-checks the verdict.</li>
+  </ol>
+  <p>Claude runs on Anthropic's servers via the UST proxy and receives de-identified text only; Ollama runs on your laptop; the egress allowlist blocks every other host. To change policy knowledge, edit the <code>.md</code> file <b>and</b> its entry in <code>criteria.json</code>, then run <code>python scripts\seed.py</code> to rebuild the index. No model retraining is needed.</p>
+
+  <h3>Where does Ask policy get its answer?</h3>
+  <ol>
+    <li>Input rails screen the question (injection, topic, harmful content). Blocked questions stop here and are logged.</li>
+    <li>Any PHI in the question is replaced with tokens.</li>
+    <li>The 4 closest policy sections are retrieved from ChromaDB, filtered to your payers. No match → "No policy excerpts you are authorised to view match this question", and no LLM call.</li>
+    <li>The fast model writes ≤150 words citing only those sections.</li>
+    <li>Links and PHI are stripped and each citation is verified (✅ grounded / ⚠️). With no LLM available, the top 3 sections are shown as-is.</li>
+  </ol>
+
+  <h3>HITL review: Needs sign-off vs Review vs Signed</h3>
+  <table>
+    <tr><th>Filter</th><th>Status</th><th>Meaning</th></tr>
+    <tr><td>🩺 Needs sign-off</td><td><code>PENDING_HITL</code></td><td>A clinician <b>must</b> review and sign. Set when the draft is DENY or PEND_FOR_INFO (never automatic), confidence is below 75%, or a security check tripped (for example an injection attempt in the notes).</td></tr>
+    <tr><td>👀 Review</td><td><code>PENDING_REVIEW</code></td><td>Low-risk draft: APPROVE with confidence ≥ 75% and no flags. Still not final; a clinician should confirm and sign. Only these can qualify for ⚡ Bulk sign-off.</td></tr>
+    <tr><td>✔️ Signed</td><td><code>FINALIZED</code></td><td>A clinician chose the final decision (it may differ from the draft), ticked the attestation and signed. Stored with name, comment and time; cannot be signed again. A different decision counts as an override in Insights.</td></tr>
+    <tr><td>🗂️ Superseded</td><td><code>SUPERSEDED</code></td><td>An older unsigned draft replaced by a newer triage run of the same claim. Visible only with <i>Show older runs</i>; cannot be signed.</td></tr>
+  </table>
+  <p>Flow: triage → Needs sign-off or Review → clinician signs → Signed. Re-triaging a claim (single run, Triage selected, or Triage all shown) supersedes its older unsigned draft; signed determinations are never superseded.</p>
+  <p class="note"><b>Q&amp;A line:</b> "The AI only drafts. Risky drafts are forced into clinician sign-off, and nothing is final until a human signs."</p>
+
+  <h3>Where do I see older runs and the decision history?</h3>
+  <ul>
+    <li><b>Show older runs</b> (HITL review, top right next to the filters): adds a 🗂️ Superseded filter and includes older runs in <i>All</i>.</li>
+    <li><b>🕘 Decision history</b>: open a determination in HITL review and scroll below the memo, just above the Clinician sign-off form. Click the collapsed bar "🕘 Decision history · N run(s) for C-xxxx" to list every run of that claim; with 2 or more runs, pick two to compare them side by side (changed fields are marked 🔸).</li>
+    <li>A claim has history only if it was triaged more than once. Superseded drafts can also come from the one-time clean-up that ran when "one current draft per claim" was introduced: it kept the newest open draft per claim and marked older duplicates Superseded (nothing was deleted).</li>
+  </ul>
+
+  <h3>Claims queue: tiles, selection and batch triage</h3>
+  <ul>
+    <li><b>Tiles are filters.</b> Click Visible claims, Not triaged, Needs sign-off, Urgent or Due &lt; 24 h to filter the table; the selected tile is highlighted (accent border and "✓ selected") and a "Tile filter" label appears. Click the tile again to clear. On Insights, clicking a tile lists the determinations behind it.</li>
+    <li><b>Select rows</b> with the checkboxes (header checkbox = all shown). The label lists every selected claim, for example "Selected claims (2): C-1003 C-1010". Nothing is selected until you tick a row; until then the triage button is greyed out (use <b>Triage all shown</b> to run every visible claim).</li>
+    <li><b>One claim:</b> <i>Run 3-agent triage</i> shows the full memo, timeline and downloads. <b>Several:</b> <i>Triage N selected</i> or <i>Triage all shown</i> shows a live line per claim (⏸️ waiting → ⏳ running → ✅ done with verdict and time) and leaves a summary table until you click ✖ Close.</li>
+  </ul>
+
+  <h3>Reset, reload and keeping history</h3>
+  <table>
+    <tr><th>Goal</th><th>Command</th></tr>
+    <tr><td>Wipe everything and start from the 13 sample claims</td><td><code>.\reset_demo.ps1 --yes</code> then restart the API. This already reloads C-1001…C-1010 (JSON) and C-4001…C-4003 (FHIR); <code>seed.py</code> is not needed.</td></tr>
+    <tr><td>Also rebuild the policy index (after editing a policy)</td><td><code>.\.venv\Scripts\python.exe scripts\seed.py</code></td></tr>
+    <tr><td>Reset both databases</td><td><code>.\reset_demo.ps1 --db both --yes</code></td></tr>
+    <tr><td>Clean demo but keep today's history (no backup)</td><td><code>.\reset_demo.ps1 --db sqlite --yes</code>, then Admin → Database → <b>SQLite</b>. Demo on SQLite; switch back to PostgreSQL afterwards and the history is untouched.</td></tr>
+    <tr><td>Back up PostgreSQL before a reset</td><td><code>&amp; "C:\Program Files\PostgreSQL\19\bin\pg_dump.exe" -h localhost -U copilot_app -Fc -f $HOME\Desktop\authpilot-backup.dump claims_mock</code></td></tr>
+    <tr><td>Restore that backup</td><td><code>&amp; "C:\Program Files\PostgreSQL\19\bin\pg_restore.exe" -h localhost -U copilot_app --clean -d claims_mock $HOME\Desktop\authpilot-backup.dump</code></td></tr>
+    <tr><td>Keep the audit trail</td><td>Automatic: a reset moves <code>logs/*.jsonl</code> to <code>logs/archive/&lt;timestamp&gt;/</code>. Add <code>--keep-logs</code> to leave them in place.</td></tr>
+  </table>
+  <p class="note">Keep <code>data/.vault_key</code>: restored PHI can only be decrypted with the same key. Resets never touch it. The pg tools ask for the <code>copilot_app</code> password.</p>
 </section>
 
 <section id="api">
@@ -424,7 +512,7 @@ Invoke-RestMethod -Method Post http://localhost:8000/api/v1/triage/C-1002 -Heade
   </table>
   <h3>Source data (all synthetic)</h3>
   <ul>
-    <li><code>data/sample_claims.json</code> (10 claims), <code>data/sample_claim.json</code>, <code>data/fhir/*.bundle.json</code></li>
+    <li><code>data/sample_claims.json</code> (10 claims, internal JSON, seeded), <code>data/fhir_seed/*.bundle.json</code> (3 claims C-4001…C-4003 as FHIR R4 bundles, seeded via <code>fhir_to_claim</code>), <code>data/sample_claim.json</code>, <code>data/fhir/*.bundle.json</code> (FHIR copies of the 10 JSON claims: round-trip test fixtures, not seeded)</li>
     <li><code>data/samples/</code>: submit-page samples C-2001, C-2002 (internal JSON) and C-3001 (FHIR R4 Bundle)</li>
     <li><code>data/payer_policies/*.md</code>: 5 payer policies (knee MRI, TKA for payers A and B, brain MRI, lumbar MRI), split into 12 page/section chunks</li>
     <li><code>data/payer_policies/criteria.json</code>: machine-readable mirror of the policies, used by the rules engine. Keep it in sync with the markdown.</li>
@@ -503,7 +591,7 @@ Invoke-RestMethod -Method Post http://localhost:8000/api/v1/triage/C-1002 -Heade
 <pre><code>.\reset_demo.ps1                    # database in use; asks you to type YES
 .\reset_demo.ps1 --db both --yes    # PostgreSQL and SQLite, no prompt
 .\reset_demo.ps1 --reset-admin-settings   # also back to .env LLM/DB defaults (restart the API after)</code></pre>
-  <p>Drops and recreates all app tables, reloads the 10 sample claims, and moves <code>logs/*.jsonl</code> to <code>logs/archive/&lt;timestamp&gt;/</code> (use <code>--keep-logs</code> to skip). The policy index is kept. Or use Admin → Seed or wipe in the UI.</p>
+  <p>Drops and recreates all app tables, reloads the 13 sample claims (10 JSON + 3 FHIR), and moves <code>logs/*.jsonl</code> to <code>logs/archive/&lt;timestamp&gt;/</code> (use <code>--keep-logs</code> to skip). The policy index is kept. Or use Admin → Seed or wipe in the UI. To keep history, reset only SQLite and switch to it for the demo, or back up PostgreSQL first: see <a href="#howto">section 6a, "Reset, reload and keeping history"</a>.</p>
   <ul>
     <li>SQLite: delete <code>data/claims_mock.db</code>, <code>data/chroma/</code> and <code>logs/*.jsonl</code>, then run <code>scripts/seed.py</code>.</li>
     <li>PostgreSQL: run <code>scripts/seed.py --reset</code>; it drops and recreates the tables, view and grants, then reloads the synthetic data (all determinations, sign-offs and submitted claims are deleted). Without <code>--reset</code>, <code>seed.py</code> keeps existing data and only re-loads the 10 sample claims.</li>

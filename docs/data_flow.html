@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuthPilot Data Flow</title>
+<style>
+  :root{--ink:#1d2433;--muted:#5b6475;--line:#dfe3ea;--bg:#f7f8fa;--card:#fff;--accent:#0f6e7a;--accent-soft:#e3f1f3;--warn:#9a5b00;--warn-soft:#fff4e0;--ok:#1f7a3a;--ok-soft:#e5f4ea;--bad:#a12d2d;--bad-soft:#fbe9e9}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:#12303a;color:#fff;padding:32px 40px}
+  header h1{margin:0 0 6px;font-size:28px}
+  header p{margin:0;color:#c9dde2;max-width:900px}
+  .wrap{display:flex;max-width:1280px;margin:0 auto}
+  nav{position:sticky;top:0;align-self:flex-start;width:250px;padding:24px 16px 24px 24px;max-height:100vh;overflow:auto;font-size:14px}
+  nav a{display:block;color:var(--muted);text-decoration:none;padding:3px 0}
+  nav a:hover{color:var(--accent)}
+  nav b{display:block;margin:12px 0 4px;color:var(--ink);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+  main{flex:1;min-width:0;padding:24px 40px 80px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 28px;margin-bottom:22px}
+  h2{margin:0 0 12px;font-size:22px;color:#12303a}
+  h3{margin:20px 0 8px;font-size:17px}
+  table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{background:#eef1f5}
+  code{font-family:Consolas,"Cascadia Mono",monospace;font-size:13px;background:#eef1f5;padding:1px 5px;border-radius:4px}
+  pre{background:#14202b;color:#e3eaf2;padding:14px 16px;border-radius:8px;overflow:auto;font-size:13px;line-height:1.5}
+  pre code{background:none;padding:0;color:inherit}
+  .note{border-left:4px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:6px;margin:12px 0}
+  .warn{border-left:4px solid var(--warn);background:var(--warn-soft);padding:10px 14px;border-radius:6px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  .tile{border:1px solid var(--line);border-radius:8px;padding:14px;background:#fbfcfd}
+  .tile h4{margin:0 0 6px;font-size:15px;color:var(--accent)}
+  .tile p{margin:0;font-size:14px;color:var(--muted)}
+  .pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}
+  .p-ok{background:var(--ok-soft);color:var(--ok)} .p-bad{background:var(--bad-soft);color:var(--bad)} .p-warn{background:var(--warn-soft);color:var(--warn)}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+  .flow span{background:var(--accent-soft);border:1px solid #b9dde2;border-radius:6px;padding:6px 10px;font-size:13px;font-weight:600}
+  .flow i{color:var(--muted);font-style:normal}
+  ol li,ul li{margin:3px 0}
+  @media (max-width:900px){nav{display:none}main{padding:16px}}
+  @media print{nav{display:none}body{background:#fff}section{break-inside:avoid;border:none}header{background:#fff;color:#000}header p{color:#333}}
+  .flow{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin:12px 0}
+  .flow .st{flex:1 1 150px;background:var(--accent-soft);border:1px solid #b9dde2;border-radius:8px;padding:8px 10px;font-size:13px}
+  .flow .st b{display:block;color:#12303a}
+  .flow .ar{align-self:center;color:var(--muted);font-weight:700}
+  .tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:10px;margin-right:3px}
+  .t-file{background:#e8eefc;color:#27408b}.t-db{background:var(--ok-soft);color:var(--ok)}
+  .t-llm{background:var(--warn-soft);color:var(--warn)}.t-mem{background:#f0e8fa;color:#5b2d8a}.t-log{background:#eee;color:#444}
+  code{background:#f1f3f6;padding:1px 5px;border-radius:4px;font-size:13px}
+  pre{background:#0f1d24;color:#d8ecef;padding:14px 16px;border-radius:8px;overflow:auto;font-size:13px;line-height:1.45}
+</style>
+</head>
+<body>
+<header><h1>AuthPilot data flow: where every piece of data comes from and goes</h1>
+<p>For each screen of the app, this explains how data travels through tokens, the PII vault, ChromaDB, RAG, the three agents, the LLM and back, and which project files or database tables it reads. All patient data is synthetic.</p></header>
+<div class="wrap"><nav>
+<b>Overview</b><a href="#legend">Legend and data stores</a><a href="#big">Big picture</a><a href="#boot">Startup: policies → ChromaDB</a><a href="#llm">Inside one LLM call</a>
+<b>Screens</b><a href="#signin">Sign-in and sidebar</a><a href="#queue">Claims queue + triage</a><a href="#hitl">HITL review</a><a href="#insights">Insights</a><a href="#ask">Ask policy</a><a href="#submit">Submit claim</a><a href="#audit">Audit log</a><a href="#guard">Guardrails</a><a href="#admin">Admin</a>
+<b>Reference</b><a href="#matrix">Screen × source matrix</a><a href="#leaves">What leaves the laptop</a><a href="#qa">Q&amp;A one-liners</a>
+</nav><main>
+
+<section id="legend"><h2>1. Legend and data stores</h2>
+<p>Every flow below is labelled with where its data lives:</p>
+<p><span class="tag t-file">project file</span> static files in the project folder, read-only at runtime &nbsp;
+<span class="tag t-db">database</span> live rows in PostgreSQL (or SQLite), changed by the app &nbsp;
+<span class="tag t-llm">LLM</span> a call to Claude (via the UST proxy) or Ollama (local) &nbsp;
+<span class="tag t-mem">in memory</span> API process state, lost on restart &nbsp;
+<span class="tag t-log">log</span> append-only JSONL files in <code>logs\</code></p>
+<table><tr><th>Store</th><th>Where</th><th>What it holds</th><th>Written by</th></tr>
+<tr><td><span class="tag t-file">project file</span> Policy documents</td><td><code>data/payer_policies/*.md</code></td><td>5 payer policies (knee MRI, TKA ×2, brain MRI, lumbar MRI), split into pages and sections</td><td>You (edit by hand)</td></tr>
+<tr><td><span class="tag t-file">project file</span> Policy criteria</td><td><code>data/payer_policies/criteria.json</code></td><td>Machine-readable criteria per policy, used by the rules engine and the groundedness check</td><td>You</td></tr>
+<tr><td><span class="tag t-file">project file</span> Code reference</td><td><code>data/code_reference.json</code></td><td>Valid ICD-10 / CPT codes, used to flag unknown or invented codes</td><td>You</td></tr>
+<tr><td><span class="tag t-file">project file</span> Users and permissions</td><td><code>data/rebac_tuples.json</code></td><td>Demo users, roles, and who may view, reveal PHI for or sign each payer</td><td>You</td></tr>
+<tr><td><span class="tag t-file">project file</span> Policy-as-code</td><td><code>data/policies_as_code/tool_policy.json</code></td><td>Permit / forbid rules (P1–P9, F1–F4) checked before every action</td><td>You</td></tr>
+<tr><td><span class="tag t-file">project file</span> Seed and samples</td><td><code>data/sample_claims.json</code>, <code>data/fhir/</code>, <code>data/samples/</code></td><td>10 seed claims, their FHIR bundles, the Submit samples and the guardrail-playground samples</td><td>You</td></tr>
+<tr><td><span class="tag t-file">project file</span> Config</td><td><code>.env</code></td><td>LLM keys, models, URLs, DB URL, limits. Read once at API start</td><td>You</td></tr>
+<tr><td><span class="tag t-file">project file</span> Vector index</td><td><code>data/chroma/</code></td><td>ChromaDB collection: one vector per policy section + metadata (payer, CPT, tier, citation)</td><td>Built from the policy .md files by <code>seed.py</code> or on first start</td></tr>
+<tr><td><span class="tag t-db">database</span> <code>claims</code></td><td>Postgres <code>claims_mock</code> (or <code>data/claims_mock.db</code>)</td><td>Each claim as submitted (with PHI) + its FHIR bundle</td><td>Seed, Submit claim</td></tr>
+<tr><td><span class="tag t-db">database</span> <code>pii_vault</code></td><td>same</td><td>Token → Fernet-encrypted original value (name, SSN, MRN, DOB…), plus a patient pseudonym</td><td>Intake agent</td></tr>
+<tr><td><span class="tag t-db">database</span> <code>determinations</code></td><td>same</td><td>Every AI memo (de-identified), status, clinician decision and comment</td><td>Triage, HITL sign-off</td></tr>
+<tr><td><span class="tag t-db">database</span> <code>usage</code>, <code>agent_memory</code>, <code>virtual_keys</code></td><td>same</td><td>Daily token/$ budget per user; validated memory facts; hashed API keys</td><td>LLM router, memory API, auth</td></tr>
+<tr><td><span class="tag t-file">project file</span> Admin settings</td><td><code>data/runtime/admin_settings.json</code></td><td>Disabled models, mode lock/default, DB choice, theme, relaxed guardrails</td><td>Admin page</td></tr>
+<tr><td><span class="tag t-file">project file</span> Vault key</td><td><code>data/.vault_key</code></td><td>Encryption key for the PII vault (never committed, never sent anywhere)</td><td>Created on first run</td></tr>
+<tr><td><span class="tag t-log">log</span> Audit</td><td><code>logs/siem_events.jsonl</code>, <code>logs/otel_spans.jsonl</code></td><td>Security events (Sigma-style) and timing spans for every agent and LLM call</td><td>Every guardrail and agent</td></tr>
+<tr><td><span class="tag t-mem">in memory</span> Router state</td><td>API process</td><td>Circuit breaker, per-minute rate limits, last LLM used, runtime mode</td><td>LLM router</td></tr>
+</table></section>
+
+<section id="big"><h2>2. Big picture</h2>
+<pre>
+ Browser (Streamlit UI, port 8501)
+      │  HTTP + signed JWT (who you are, your role)
+      ▼
+ FastAPI (port 8000) ── auth ── policy-as-code ── ReBAC (payer permissions)
+      │
+      ├── reads/writes ──► PostgreSQL / SQLite  (claims, vault, determinations, usage)
+      ├── searches ──────► ChromaDB  (data/chroma, built from data/payer_policies/*.md)
+      ├── runs ──────────► LangGraph: Intake → Policy RAG → Clinician Brief → Persist
+      │                         │
+      │                         ▼
+      │                    LLM router ──► Claude (UST proxy, internet)  or  Ollama (localhost)
+      │                         │         or neither → deterministic rules engine
+      └── writes ────────► logs/*.jsonl (audit + timings)
+</pre>
+<p>The UI never talks to the database, ChromaDB or the LLM directly. Every screen calls the API, and the API enforces identity, role, payer permission and guardrails on every request.</p>
+<p><b>Live vs static, in one sentence:</b> policies, criteria, codes, users and permissions are <b>static project files</b>; claims, the vault, determinations, sign-offs and usage are <b>live database rows</b>; only the AI drafting step is a <b>live LLM call</b>.</p></section>
+
+<section id="boot"><h2>3. Startup: how policy documents become vectors</h2>
+<div class="flow"><div class="st"><b>1. Read</b><span class="tag t-file">project file</span> <code>data/payer_policies/*.md</code></div><div class="ar">→</div>
+<div class="st"><b>2. Split</b>by page and section; tag each piece with payer, CPT codes, plan tiers, citation like <code>POL-A-TKA-27447#Page1</code></div><div class="ar">→</div>
+<div class="st"><b>3. Sanitise</b>strip hidden HTML comments, zero-width characters and injection text (control 10)</div><div class="ar">→</div>
+<div class="st"><b>4. Embed</b>768-number vector per section, computed locally (feature hashing of words and word pairs; no model download, no internet)</div><div class="ar">→</div>
+<div class="st"><b>5. Store</b><span class="tag t-file">project file</span> ChromaDB collection in <code>data/chroma/</code>, cosine similarity</div></div>
+<p>When: on first API start if the collection is empty, or whenever you run <code>python scripts\seed.py</code>. Edit a policy → re-run seed → new vectors. The LLM is never retrained.</p>
+<p>The API start also: creates any missing DB tables, loads the 10 seed claims from <code>data/sample_claims.json</code> if the claims table is empty, and verifies the MCP pins (<code>mcp_pins.json</code>).</p></section>
+
+<section id="llm"><h2>4. Inside one LLM call (shared by triage, fact extraction and Ask)</h2>
+<p>Only <code>app/llm_router.py</code> may call a model. Every call goes through these steps:</p>
+<table><tr><th>#</th><th>Step</th><th>Data used</th></tr>
+<tr><td>1</td><td>Pick the mode: Auto / Claude / Ollama / Rules only (sidebar or Admin), skipping models the Admin disabled</td><td><span class="tag t-mem">in memory</span> + <span class="tag t-file">project file</span> admin_settings.json, <code>.env</code></td></tr>
+<tr><td>2</td><td>Rate limit, tokens-per-minute and daily budget check</td><td><span class="tag t-mem">in memory</span> + <span class="tag t-db">database</span> <code>usage</code></td></tr>
+<tr><td>3</td><td>Add a secret canary token to the system prompt</td><td>generated per call</td></tr>
+<tr><td>4</td><td>Final PHI gate: re-mask anything that looks like PHI before it leaves (should find nothing, because intake already tokenised it)</td><td>PII detectors</td></tr>
+<tr><td>5</td><td>Send to Claude via <code>ANTHROPIC_BASE_URL</code> with zero-data-retention headers; only allow-listed hosts can be reached</td><td><span class="tag t-llm">LLM</span> <code>.env</code> model + key</td></tr>
+<tr><td>6</td><td>If Claude errors or is too slow: count it on the circuit breaker and fall over to Ollama (<code>OLLAMA_REASONING_MODEL</code> for the triage brief, <code>OLLAMA_FAST_MODEL</code> for Ask and fact extraction)</td><td><span class="tag t-llm">LLM</span> local</td></tr>
+<tr><td>7</td><td>If both fail or mode is Rules only: raise "unavailable"; the caller uses the rules engine instead</td><td><span class="tag t-file">project file</span> criteria.json</td></tr>
+<tr><td>8</td><td>Check the answer for the canary (prompt leak), meter tokens and cost, record the provider for the 🟢 sidebar dot, write a timing span</td><td><span class="tag t-db">database</span> usage, <span class="tag t-log">log</span></td></tr>
+</table></section>
+
+<section id="signin"><h2>5. Sign-in and the sidebar</h2>
+<div class="flow"><div class="st"><b>User list</b><code>GET /auth/users</code> ← <span class="tag t-file">project file</span> rebac_tuples.json</div><div class="ar">→</div>
+<div class="st"><b>Sign in</b><code>POST /auth/dev-token</code> issues a signed JWT with your roles (demo OIDC)</div><div class="ar">→</div>
+<div class="st"><b>Every request</b>carries the JWT; the API checks signature, expiry, role (policy-as-code) and payer access (ReBAC)</div></div>
+<p><b>Sidebar status</b> (<code>GET /healthz</code>, cached 15 s): mode, which engine is 🟢 in use, Claude key set, Ollama reachable (<span class="tag t-llm">LLM</span> a quick ping to <code>/api/tags</code> on localhost), breaker state, database type, guardrail status.</p>
+<p><b>Mode switch</b> (<code>PUT /api/v1/llm/mode</code>): changes <span class="tag t-mem">in memory</span> state, written to the <span class="tag t-log">log</span>. Hidden or locked if the Admin says so.</p>
+<p><b>Notifications</b> 🔔: computed in the browser from data the page already loaded (determinations + health). No extra calls.</p></section>
+
+<section id="queue"><h2>6. Claims queue and the 3-agent triage</h2>
+<h3>Loading the queue</h3>
+<p><code>GET /api/v1/claims</code> → <span class="tag t-db">database</span> <code>claims</code>, filtered to payers you may view (<span class="tag t-file">project file</span> rebac_tuples.json). Patients appear only as tokens. Draft/status/deadline badges come from <code>GET /api/v1/determinations</code> (<span class="tag t-db">database</span>). Search, filters and CSV export run in the browser.</p>
+<h3>Clicking "Run 3-agent triage" (<code>POST /api/v1/triage/{claim_id}</code>)</h3>
+<div class="flow">
+<div class="st"><b>0. Load claim</b><span class="tag t-db">database</span> claims row (contains real synthetic PHI)</div><div class="ar">→</div>
+<div class="st"><b>1. Intake agent</b>checks required fields, role and payer; replaces every PHI value with a token like <code>[[SSN_3f9a1c2b]]</code></div><div class="ar">→</div>
+<div class="st"><b>2. Policy RAG agent</b>builds a query from CPT, ICD-10, plan tier and notes; searches ChromaDB</div><div class="ar">→</div>
+<div class="st"><b>3. Clinician Brief agent</b>rules engine + LLM draft + output checks</div><div class="ar">→</div>
+<div class="st"><b>4. Persist</b>save the memo; supersede older unsigned drafts; Slack alert if configured</div></div>
+<h3>Step 1: Intake agent in detail (<code>app/agents/intake.py</code>)</h3>
+<ul>
+<li><b>Tokenise PHI:</b> 17 detectors (name, SSN with checksum, MRN, DOB, phone, email, address, Aadhaar, card numbers…) replace values with tokens. The originals are Fernet-encrypted into <span class="tag t-db">database</span> <code>pii_vault</code> using <span class="tag t-file">project file</span> <code>data/.vault_key</code>. From here on, only the de-identified copy moves forward.</li>
+<li><b>Screen the notes:</b> prompt-injection / jailbreak classifier on the clinical notes. Offending sentences are quarantined, and the claim is flagged so a clinician must review.</li>
+<li><b>Extract facts:</b> regex first (therapy weeks, X-ray, BMI…). Only if a fact the policy needs is still missing does it ask the <span class="tag t-llm">LLM</span> to extract it from the de-identified notes.</li>
+<li><b>Check codes:</b> against <span class="tag t-file">project file</span> <code>code_reference.json</code>.</li>
+</ul>
+<h3>Step 2: Policy RAG agent (<code>app/agents/policy_rag.py</code>)</h3>
+<ul>
+<li>Mints an on-behalf-of token for the agent and checks it (controls 12–13).</li>
+<li>Embeds the query the same local way as at startup, asks ChromaDB for the closest sections <b>only within payers you may view</b>, then keeps only sections matching the claim's CPT and plan tier. Returns the top 3 + every section of the matched policy.</li>
+<li>Each section is re-sanitised and wrapped ("spotlighted") as data, not instructions.</li>
+<li>Source: <span class="tag t-file">project file</span> <code>data/chroma/</code> (built from the policy .md files). Nothing online.</li></ul>
+<h3>Step 3: Clinician Brief agent (<code>app/agents/clinician_brief.py</code>)</h3>
+<ol>
+<li><b>Rules engine first:</b> applies <span class="tag t-file">project file</span> <code>criteria.json</code> to the facts → APPROVE / DENY / PEND with a citation per criterion. No AI.</li>
+<li><b>LLM draft:</b> sends the <span class="tag t-llm">LLM</span> the de-identified claim, the spotlighted policy excerpts and the rules checklist, asking for a JSON memo that cites only those excerpts. If the JSON is malformed or ungrounded, it re-asks once.</li>
+<li><b>Output checks:</b> schema validation; groundedness (every citation must be one that was retrieved; no invented codes); exfil-link strip; DLP scan for any leaked PHI; HTML encoding; "AI-generated" label.</li>
+<li><b>Rules engine wins:</b> if the LLM verdict differs, the rules-engine verdict is shown and confidence is capped.</li>
+<li><b>Human in the loop:</b> denials, low confidence, security flags or code issues set <code>requires_clinician_hitl</code>.</li>
+<li>If no LLM is available (or mode is Rules only), the rules-engine memo is used as the draft.</li></ol>
+<h3>Step 4: Persist and respond</h3>
+<p>The de-identified memo (with per-agent timings and the facts used) goes to <span class="tag t-db">database</span> <code>determinations</code>. The API returns it; the UI shows the verdict banner, tabs and downloads. The memo, letter and printable PDF are generated in the browser from that response, with tokens only.</p>
+<p><b>Audit:</b> every step writes spans and events to <span class="tag t-log">log</span>.</p></section>
+
+<section id="hitl"><h2>7. HITL review</h2>
+<table><tr><th>Action</th><th>API</th><th>Data</th></tr>
+<tr><td>List determinations (latest per claim, or older runs)</td><td><code>GET /api/v1/determinations</code></td><td><span class="tag t-db">database</span> determinations, payer-filtered</td></tr>
+<tr><td>Open one</td><td><code>GET /api/v1/determinations/{id}</code></td><td><span class="tag t-db">database</span>; tokens only</td></tr>
+<tr><td>Reveal PHI toggle</td><td>same, <code>?reveal_phi=true</code></td><td>Checks your role and the payer's <code>phi_revealer</code> relation; decrypts from <span class="tag t-db">database</span> pii_vault; writes an audit event</td></tr>
+<tr><td>Policy evidence tab</td><td><code>GET /api/v1/policies/{doc_id}</code></td><td><span class="tag t-file">project file</span> ChromaDB sections of that policy, payer-filtered</td></tr>
+<tr><td>What-if tab</td><td><code>POST /api/v1/determinations/{id}/what-if</code></td><td>Stored facts + your edits → rules engine (<span class="tag t-file">project file</span> criteria.json). No LLM, nothing saved</td></tr>
+<tr><td>History / diff</td><td>(from the list)</td><td><span class="tag t-db">database</span> older determinations of the same claim</td></tr>
+<tr><td>Sign determination</td><td><code>POST /api/v1/determinations/{id}/decision</code></td><td>Requires attestation (policies P6/F2) and <code>hitl_signer</code> on the payer; writes decision to <span class="tag t-db">database</span> + <span class="tag t-log">log</span></td></tr>
+<tr><td>Bulk sign-off</td><td><code>POST /api/v1/determinations/bulk-approve</code></td><td>Server re-checks each item is a clear approval; same writes as above</td></tr>
+</table></section>
+
+<section id="insights"><h2>8. Insights</h2>
+<p><code>GET /api/v1/kpis</code> + <code>GET /api/v1/audit/events</code>. Computed on the fly from <span class="tag t-db">database</span> determinations (outcomes, timings, groundedness, overrides, which model drafted, deadlines) and <span class="tag t-log">log</span> siem_events (guardrail blocks, late PHI catches). Charts are drawn in the browser. No LLM.</p></section>
+
+<section id="ask"><h2>9. Ask policy</h2>
+<div class="flow">
+<div class="st"><b>1. Input rails</b>injection, topic, harmful-content checks (controls 5–7). Blocked → stop + log</div><div class="ar">→</div>
+<div class="st"><b>2. Mask</b>any PHI in the question → tokens</div><div class="ar">→</div>
+<div class="st"><b>3. Retrieve</b>top 4 sections from ChromaDB, payer-filtered</div><div class="ar">→</div>
+<div class="st"><b>4. LLM</b>fast model writes ≤150 words citing only those sections</div><div class="ar">→</div>
+<div class="st"><b>5. Output checks</b>strip links, DLP, verify citations → ✅/⚠️</div></div>
+<p>Data: <span class="tag t-file">project file</span> ChromaDB (from policy .md files) + <span class="tag t-llm">LLM</span>. No database rows are read. If no LLM is available: the top 3 sections are returned as-is. Chat history lives only in your browser session.</p></section>
+
+<section id="submit"><h2>10. Submit claim</h2>
+<p>Samples load from <span class="tag t-file">project file</span> <code>data/samples/</code>. On submit (<code>POST /api/v1/triage</code>):</p>
+<ol><li>The raw JSON is parsed in a separate sandbox process with no secrets and a timeout (control 16).</li>
+<li>A FHIR R4 Bundle is converted to the internal shape (Patient → patient, Coverage → payer/plan, Claim → codes, notes, facts).</li>
+<li>Payer permission is checked; the claim is saved to <span class="tag t-db">database</span> <code>claims</code> (so it appears in the queue).</li>
+<li>Then exactly the same 3-agent pipeline as section 6.</li></ol></section>
+
+<section id="audit"><h2>11. Audit log</h2>
+<p><code>GET /api/v1/audit/events</code> (auditors, clinicians and admin) reads the last events from <span class="tag t-log">log</span> <code>logs/siem_events.jsonl</code>; KPI tiles from <code>/kpis</code>. Detail columns never contain PHI values, only types and counts.</p></section>
+
+<section id="guard"><h2>12. Guardrails</h2>
+<p><b>Status table:</b> <code>GET /api/v1/guardrails/status</code> → the 24 controls list (code), Enforced / Monitor-only state (<span class="tag t-file">project file</span> admin_settings.json), MCP pin check (<span class="tag t-file">project file</span> <code>.mcp.json</code> vs <code>mcp_pins.json</code>).</p>
+<p><b>Playground:</b> samples from <span class="tag t-file">project file</span> <code>data/samples/guardrail_playground.json</code>; <code>POST /api/v1/guardrails/playground</code> runs the input rails, PII detectors, sanitiser and output filters on your text and reports which controls fired. No LLM, nothing stored, identifier types only.</p></section>
+
+<section id="admin"><h2>13. Admin</h2>
+<table><tr><th>Action</th><th>API</th><th>Data</th></tr>
+<tr><td>Status (both DBs, row counts, settings)</td><td><code>GET /api/v1/admin/status</code></td><td><span class="tag t-db">database</span> both backends + <span class="tag t-file">project file</span> admin_settings.json</td></tr>
+<tr><td>Enable / disable Claude or Ollama</td><td><code>PUT /api/v1/admin/providers/{name}</code></td><td>admin_settings.json → router skips it; hidden from others</td></tr>
+<tr><td>Mode lock / default</td><td><code>PUT /api/v1/admin/mode-policy</code></td><td>admin_settings.json</td></tr>
+<tr><td>Switch Postgres ↔ SQLite</td><td><code>PUT /api/v1/admin/database</code></td><td>admin_settings.json; next request uses the other DB</td></tr>
+<tr><td>Seed / wipe</td><td><code>POST /api/v1/admin/seed</code></td><td>Drops and recreates tables, loads <span class="tag t-file">project file</span> sample_claims.json; optionally archives <span class="tag t-log">log</span></td></tr>
+<tr><td>Guardrail Enforce/Monitor (5–7 only)</td><td><code>PUT /api/v1/admin/guardrails/{n}</code></td><td>admin_settings.json</td></tr>
+<tr><td>Theme</td><td><code>PUT /api/v1/admin/theme</code></td><td>admin_settings.json → every user's UI</td></tr></table>
+<p>Every admin change is written to the <span class="tag t-log">log</span> (rule L4-ADMIN-CHANGE). The admin role has no access to claims, PHI or sign-off.</p></section>
+
+<section id="matrix"><h2>14. Screen × source matrix</h2>
+<table><tr><th>Screen</th><th>Project files</th><th>Database</th><th>ChromaDB</th><th>LLM</th><th>Logs</th></tr>
+<tr><td>Sign-in / sidebar</td><td>rebac_tuples, .env, admin_settings</td><td>–</td><td>–</td><td>Ollama ping only</td><td>mode changes</td></tr>
+<tr><td>Claims queue</td><td>rebac_tuples</td><td>claims, determinations</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>Triage (from queue)</td><td>criteria, code_reference, rebac, tool_policy, vault key</td><td>claims, pii_vault, determinations, usage</td><td>✔</td><td>✔ (fact extraction if needed + brief)</td><td>✔</td></tr>
+<tr><td>HITL review</td><td>criteria (what-if), rebac</td><td>determinations, pii_vault (reveal)</td><td>✔ (evidence tab)</td><td>–</td><td>✔ (reveal, sign)</td></tr>
+<tr><td>Insights</td><td>–</td><td>determinations</td><td>–</td><td>–</td><td>✔ (read)</td></tr>
+<tr><td>Ask policy</td><td>rebac, tool_policy</td><td>usage (budget)</td><td>✔</td><td>✔ (fast model)</td><td>✔</td></tr>
+<tr><td>Submit claim</td><td>data/samples, + all of triage</td><td>claims + all of triage</td><td>✔</td><td>✔</td><td>✔</td></tr>
+<tr><td>Audit log</td><td>–</td><td>determinations (KPIs)</td><td>–</td><td>–</td><td>✔ (read)</td></tr>
+<tr><td>Guardrails</td><td>playground samples, .mcp.json, mcp_pins, admin_settings</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>Admin</td><td>admin_settings, sample_claims</td><td>both backends</td><td>–</td><td>–</td><td>✔ (write)</td></tr>
+</table></section>
+
+<section id="leaves"><h2>15. What leaves the laptop</h2>
+<table><tr><th>Destination</th><th>When</th><th>Content</th></tr>
+<tr><td>Claude via the UST proxy</td><td>Triage brief, fact extraction, Ask (mode Auto or Claude)</td><td>De-identified text only: tokens, codes, facts, policy excerpts, the question. Never names, SSNs, MRNs or the vault key</td></tr>
+<tr><td>Slack webhook</td><td>Only if <code>SLACK_WEBHOOK_URL</code> is set, for escalations</td><td>Determination ID, claim ID and verdict, DLP-scanned first; no PHI</td></tr>
+<tr><td>Anything else</td><td>Never</td><td>The egress allowlist blocks every other host</td></tr>
+</table>
+<p>Ollama, ChromaDB, the embeddings, the rules engine, the database and the logs all stay on the laptop.</p></section>
+
+<section id="qa"><h2>16. Q&amp;A one-liners</h2>
+<ul>
+<li><b>Where does the AI get policy knowledge?</b> Only from excerpts retrieved from our own policy files, and it must cite them.</li>
+<li><b>Does it search the web?</b> No. There is no browsing or search tool, and outbound traffic is allow-listed.</li>
+<li><b>Are embeddings an AI model?</b> No: a local 768-dimension feature-hashing embedding, so indexing works offline. It can be swapped for a sentence-transformer.</li>
+<li><b>Can the AI see patient names?</b> No. PHI is tokenised at intake, re-checked by a final gate before any LLM call, and only a permitted clinician can reveal it, with an audit entry.</li>
+<li><b>Who decides?</b> The rules engine sets the verdict, the LLM writes the brief, and a clinician signs.</li>
+</ul></section>
+</main></div>
+</body>
+</html>

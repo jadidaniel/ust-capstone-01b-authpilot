@@ -143,7 +143,9 @@ def test_admin_database_switch_and_seed(client):
     res = client.put("/api/v1/admin/database", json={"backend": current}, headers=adm).json()
     assert res["database"]["active"] == current and res["database"]["override"] == current
     seeded = client.post("/api/v1/admin/seed", json={"target": current, "reset": False}, headers=adm).json()
-    assert seeded["claims_loaded"] == 10 and seeded["counts"]["claims"] >= 10
+    assert seeded["claims_by_source"]["json"] == 10 and seeded["claims_by_source"]["fhir"] >= 3
+    assert seeded["claims_loaded"] == 10 + seeded["claims_by_source"]["fhir"]
+    assert seeded["counts"]["claims"] >= seeded["claims_loaded"]
     assert client.post("/api/v1/admin/seed", json={"target": current}, headers=_h(client, "dr.rao")).status_code == 403
     client.put("/api/v1/admin/database", json={"backend": None}, headers=adm)
 

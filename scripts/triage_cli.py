@@ -27,7 +27,8 @@ def main() -> None:
     p = Path(a.claim)
     claim = json.loads(p.read_text()) if p.exists() else db.get_claim(a.claim)
     if claim is None:
-        claims = json.loads((ROOT / "data" / "sample_claims.json").read_text())["claims"]
+        from app.sample_data import seed_claims
+        claims = seed_claims()[0]  # JSON claims + FHIR seed bundles
         claim = next((c for c in claims if c["claim_id"] == a.claim), None)
     if claim is None:
         sys.exit(f"Claim {a.claim} not found")

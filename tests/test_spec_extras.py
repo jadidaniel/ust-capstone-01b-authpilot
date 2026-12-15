@@ -80,3 +80,19 @@ def test_kpis_endpoint():
         c.post("/api/v1/triage/C-1002", headers=h)
         k = c.get("/api/v1/kpis", headers=h).json()
         assert k["determinations"] >= 1 and k["denials_with_hitl_pct"] == 100.0 and k["hallucinated_codes"] == 0
+
+
+def test_fhir_seed_bundles_load_and_triage():
+    """data/fhir_seed/ bundles are seeded next to the JSON claims and go through the same pipeline."""
+    from app.sample_data import fhir_seed_claims, seed_claims
+
+    fhir = fhir_seed_claims()
+    claims, by_source = seed_claims()
+    assert by_source["json"] == 10 and by_source["fhir"] == len(fhir) >= 3
+    assert all(c["source_format"] == "FHIR-R4" for c in fhir)
+    assert len({c["claim_id"] for c in claims}) == len(claims)  # no ID overlaps between the two formats
+    expected = {"C-4001": "APPROVE", "C-4002": "DENY", "C-4003": "APPROVE"}
+    for c in fhir:
+        if c["claim_id"] in expected:
+            memo = triage_claim(c, user="dr.rao", roles=["clinician"])["memo"]
+            assert memo["recommendation"] == expected[c["claim_id"]], (c["claim_id"], memo["recommendation"])

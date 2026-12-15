@@ -192,6 +192,53 @@ SUBMIT_SAMPLES = [
 ]
 
 
+# Extra claims that arrive as FHIR R4 Bundles: seed.py loads them next to sample_claims.json so the queue starts with
+# both intake formats (JSON and FHIR). New claim IDs, so nothing overlaps with C-1001 ... C-1010.
+FHIR_SEED = [
+    {
+        "claim_id": "C-4001", "payer_id": "PAYER-A", "plan_tier": "Gold", "urgency": "routine",
+        "patient": {"name": "Tobias Wrenfield", "mrn": "MRN-SYN-040011", "dob": "1979-05-22",
+                    "ssn": "541-27-6630", "phone": "555-610-4471", "email": "tobias.w@example.org",
+                    "address": "77 Makebelieve Rd, Eastmoor, ZZ 00041"},
+        "provider": {"npi": "1999999914", "name": "Synthetic Ortho Group"},
+        "diagnosis_codes": ["M17.12"], "procedure_codes": ["73721"],
+        "clinical_facts": {"conservative_therapy_weeks": 10, "prior_imaging": ["xray"], "red_flags": []},
+        "clinical_notes": "Left knee pain for 5 months. Completed 10 weeks of physical therapy and NSAIDs without "
+                          "relief. Weight-bearing X-ray shows lateral joint space narrowing. Requesting MRI left knee.",
+    },
+    {
+        "claim_id": "C-4002", "payer_id": "PAYER-B", "plan_tier": "Silver", "urgency": "routine",
+        "patient": {"name": "Priyanka Oldcastle", "mrn": "MRN-SYN-040022", "dob": "1990-01-09",
+                    "ssn": "372-55-1180", "phone": "+91 98765 01234", "email": "priyanka.o@example.in",
+                    "address": "9 Notreal Marg, Kochi, ZZ 682000"},
+        "provider": {"npi": "1999999915", "name": "Synthetic Spine Clinic"},
+        "diagnosis_codes": ["M54.16"], "procedure_codes": ["72148"],
+        "clinical_facts": {"conservative_therapy_weeks": 3, "red_flags": []},
+        "clinical_notes": "Low back pain radiating to the right leg for 5 weeks. Three weeks of physical therapy so far. "
+                          "No bowel or bladder symptoms, no weakness. Requesting MRI lumbar spine.",
+    },
+    {
+        "claim_id": "C-4003", "payer_id": "PAYER-A", "plan_tier": "Gold", "urgency": "urgent",
+        "patient": {"name": "Emeric Halvorsen-Day", "mrn": "MRN-SYN-040033", "dob": "1958-11-30",
+                    "ssn": "468-03-9925", "phone": "555-302-8846", "email": "emeric.hd@example.org",
+                    "address": "3 Imaginary Ct, Northfield, ZZ 00043"},
+        "provider": {"npi": "1999999916", "name": "Synthetic Neurology Associates"},
+        "diagnosis_codes": ["G43.909", "R29.818"], "procedure_codes": ["70553"],
+        "clinical_facts": {"neuro_deficit": True, "failed_treatment_weeks": 1, "red_flags": ["new focal deficit"]},
+        "clinical_notes": "New right-sided arm weakness and word-finding difficulty for 4 days on a background of "
+                          "migraine. Focal neurological deficit on exam. Requesting urgent MRI brain with and without contrast.",
+    },
+]
+
+
+def write_fhir_seed() -> None:
+    folder = ROOT / "data" / "fhir_seed"
+    folder.mkdir(exist_ok=True)
+    for c in FHIR_SEED:
+        (folder / f"{c['claim_id']}.bundle.json").write_text(json.dumps(claim_to_fhir(c), indent=2), encoding="utf-8")
+    print(f"Wrote {len(FHIR_SEED)} FHIR R4 seed bundles to {folder}")
+
+
 def write_submit_samples() -> None:
     sample_dir = ROOT / "data" / "samples"
     sample_dir.mkdir(exist_ok=True)
@@ -206,6 +253,7 @@ def write_submit_samples() -> None:
 
 def main() -> None:
     write_submit_samples()
+    write_fhir_seed()
     out = ROOT / "data" / "sample_claims.json"
     payload = {"_notice": SYNTHETIC_NOTE, "claims": CLAIMS}
     out.write_text(json.dumps(payload, indent=2), encoding="utf-8")

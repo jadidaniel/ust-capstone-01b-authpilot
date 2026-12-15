@@ -232,7 +232,9 @@ def seed(target: str, reset: bool = False, reingest: bool = True) -> dict[str, A
     ``reset=True`` drops all app tables first: every determination, sign-off and submitted claim is deleted."""
     from app.rag import store
 
-    claims = json.loads((get_settings().data_dir / "sample_claims.json").read_text(encoding="utf-8"))["claims"]
+    from app.sample_data import seed_claims
+
+    claims, by_source = seed_claims()
     with db.using(target):
         if reset:
             db.drop_all()
@@ -244,7 +246,7 @@ def seed(target: str, reset: bool = False, reingest: bool = True) -> dict[str, A
     if reingest:  # policies are shared by both databases; only (re)build the index if it is empty
         store.ensure_ingested()
         chunks = store._collection().count()
-    return {"backend": target, "reset": reset, "claims_loaded": len(claims), "policy_chunks": chunks,
+    return {"backend": target, "reset": reset, "claims_loaded": len(claims), "claims_by_source": by_source, "policy_chunks": chunks,
             "counts": counts}
 
 

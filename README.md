@@ -23,6 +23,8 @@ LLM mode, switch PostgreSQL ↔ SQLite, seed/wipe) · one-command demo reset.
 - [docs/SPEC_TRACEABILITY.md](docs/SPEC_TRACEABILITY.md): every item in the Project 01 spec mapped to code and tests
 - [docs/TEAM.md](docs/TEAM.md): team name, roles and branches
 - [docs/runbook.html](docs/runbook.html): features, user manual, technical specification and operations (open in a browser)
+- [docs/data_flow.html](docs/data_flow.html): how data travels on every screen (tokens, vault, ChromaDB, RAG, agents, LLM) and which files each screen reads (open in a browser)
+- [docs/runbook_final.html](docs/runbook_final.html): **final runbook** in one file: screenshot of every screen with what each element means, run/menu/agent flows, API reference, data flow, technical spec and the presentation walkthrough with sample data (open in a browser)
 - [docs/presentation_guide.html](docs/presentation_guide.html): presentation plan, live demo script, test plan, internals and Q&A bank
 
 ---

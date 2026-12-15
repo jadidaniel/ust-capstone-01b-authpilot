@@ -1,0 +1,190 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "id": "bundle-C-4002",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-C-4002",
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "MRN-SYN-040022"
+          },
+          {
+            "system": "http://hl7.org/fhir/sid/us-ssn",
+            "value": "372-55-1180"
+          }
+        ],
+        "name": [
+          {
+            "text": "Priyanka Oldcastle",
+            "given": [
+              "Priyanka"
+            ],
+            "family": "Oldcastle"
+          }
+        ],
+        "birthDate": "1990-01-09",
+        "telecom": [
+          {
+            "system": "phone",
+            "value": "+91 98765 01234"
+          },
+          {
+            "system": "email",
+            "value": "priyanka.o@example.in"
+          }
+        ],
+        "address": [
+          {
+            "text": "9 Notreal Marg, Kochi, ZZ 682000"
+          }
+        ],
+        "meta": {
+          "tag": [
+            {
+              "code": "SYNTHETIC",
+              "display": "Synthetic test data - not a real patient"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-C-4002",
+        "status": "active",
+        "beneficiary": {
+          "reference": "Patient/pat-C-4002"
+        },
+        "payor": [
+          {
+            "identifier": {
+              "value": "PAYER-B"
+            }
+          }
+        ],
+        "class": [
+          {
+            "type": {
+              "text": "plan"
+            },
+            "value": "Silver"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Claim",
+        "id": "C-4002",
+        "status": "active",
+        "use": "preauthorization",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+              "code": "professional"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/pat-C-4002"
+        },
+        "provider": {
+          "identifier": {
+            "system": "http://hl7.org/fhir/sid/us-npi",
+            "value": "1999999915"
+          },
+          "display": "Synthetic Spine Clinic"
+        },
+        "priority": {
+          "coding": [
+            {
+              "code": "normal"
+            }
+          ]
+        },
+        "insurance": [
+          {
+            "sequence": 1,
+            "focal": true,
+            "coverage": {
+              "reference": "Coverage/cov-C-4002"
+            }
+          }
+        ],
+        "diagnosis": [
+          {
+            "sequence": 1,
+            "diagnosisCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/sid/icd-10-cm",
+                  "code": "M54.16"
+                }
+              ]
+            }
+          }
+        ],
+        "item": [
+          {
+            "sequence": 1,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://www.ama-assn.org/go/cpt",
+                  "code": "72148"
+                }
+              ]
+            }
+          }
+        ],
+        "supportingInfo": [
+          {
+            "sequence": 1,
+            "category": {
+              "text": "clinical-notes"
+            },
+            "valueString": "Low back pain radiating to the right leg for 5 weeks. Three weeks of physical therapy so far. No bowel or bladder symptoms, no weakness. Requesting MRI lumbar spine."
+          },
+          {
+            "sequence": 2,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "conservative_therapy_weeks"
+                }
+              ]
+            },
+            "valueQuantity": {
+              "value": 3
+            }
+          },
+          {
+            "sequence": 3,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "red_flags"
+                }
+              ]
+            },
+            "valueString": "list:"
+          }
+        ]
+      }
+    }
+  ]
+}

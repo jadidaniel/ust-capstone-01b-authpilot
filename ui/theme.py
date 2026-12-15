@@ -40,6 +40,22 @@ __VARS__
 [data-testid="stMetricLabel"] p { color: var(--ap-muted); font-weight: 600; text-transform: uppercase; font-size: .72rem;
                                   letter-spacing: .04em; }
 [data-testid="stVerticalBlockBorderWrapper"] { border-radius: 12px; }
+/* Clickable KPI tiles: an invisible button covers the whole metric card */
+[class*="st-key-tile_"] { position: relative; }
+[class*="st-key-tile_"] [data-testid="stMetric"] { transition: border-color .15s, box-shadow .15s, transform .15s; min-height: 92px; }
+[class*="st-key-tile_"]:hover [data-testid="stMetric"] { border-color: var(--ap-accent); transform: translateY(-1px);
+                                                      box-shadow: 0 4px 12px rgba(16,24,40,.10); }
+[class*="st-key-tile_"] [data-testid="stElementContainer"]:has([data-testid="stButton"]),
+[class*="st-key-tile_"] .element-container:has(.stButton) { position: absolute; inset: 0; z-index: 2; margin: 0; width: 100% !important; }
+[class*="st-key-tile_"] [data-testid="stButton"], [class*="st-key-tile_"] .stButton { width: 100%; height: 100%; }
+[class*="st-key-tile_"] [data-testid="stButton"] button, [class*="st-key-tile_"] .stButton button {
+    width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+[class*="st-key-tile_"][class*="__on"] [data-testid="stMetric"] { border: 2px solid var(--ap-accent);
+    background: color-mix(in srgb, var(--ap-accent) 10%, var(--ap-card)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ap-accent) 22%, transparent); }
+[class*="st-key-tile_"][class*="__on"] [data-testid="stMetricLabel"] p { color: var(--ap-accent); }
+[class*="st-key-tile_"][class*="__on"] [data-testid="stMetric"]::after { content: "✓ selected"; position: absolute; bottom: 8px; right: 12px;
+    font-size: .7rem; font-weight: 700; color: var(--ap-accent); }
+
 .ap-hero { background: linear-gradient(120deg, var(--ap-primary) 0%, var(--ap-dark2) 55%, var(--ap-hero2) 100%); color: #fff; border-radius: 16px;
            padding: 18px 24px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;
            flex-wrap: wrap; gap: 10px; box-shadow: 0 6px 18px rgba(16,24,40,.16); }

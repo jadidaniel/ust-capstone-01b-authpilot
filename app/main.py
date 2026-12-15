@@ -18,6 +18,7 @@ from app.agents import rules_engine
 from app.agents.graph import triage_claim
 from app.config import get_settings
 from app.fhir import fhir_to_claim, is_fhir_bundle
+from app.sample_data import seed_claims
 from app.guardrails import audit, gateway, memory, middleware, rebac, sandbox, tool_policy
 from app.guardrails.output_rails import restore_for
 from app.guardrails.pii_vault import get_vault
@@ -32,7 +33,7 @@ async def lifespan(_: FastAPI):
     db.init_db()
     db.supersede_stale_drafts()
     if not db.list_claims(["PAYER-A", "PAYER-B"]):
-        for c in json.loads((get_settings().data_dir / "sample_claims.json").read_text(encoding="utf-8"))["claims"]:
+        for c in seed_claims()[0]:
             db.upsert_claim(c)
     store.ensure_ingested()
     middleware.startup_checks()
@@ -186,6 +187,7 @@ def _claim_summary(c: dict) -> dict[str, Any]:
     return {"claim_id": c["claim_id"], "payer_id": c["payer_id"], "plan_tier": c["plan_tier"],
             "urgency": c.get("urgency", "routine"), "procedure_codes": c.get("procedure_codes", []),
             "diagnosis_codes": c.get("diagnosis_codes", []),
+            "source_format": "FHIR R4" if str(c.get("source_format", "")).upper().startswith("FHIR") else "JSON",
             "patient_token": vault.subject_id_for(str(c["patient"].get("mrn") or c["claim_id"]))}
 
 
