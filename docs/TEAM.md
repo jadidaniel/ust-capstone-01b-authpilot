@@ -7,10 +7,10 @@ Alternatives if the team prefers: *ClaimSentinels*, *CareGate Copilots*, *Policy
 
 | Member | Role | Owns | Branch / worktree |
 |---|---|---|---|
-| 1 | Tech Lead & Claude Architect | `CLAUDE.md`, `.claude/`, `app/llm_router.py`, `app/config.py` | `feat/api-core` |
-| 2 | Backend & LangGraph Engineer | `app/agents/`, `app/rag/`, `app/main.py` | `feat/api-core` |
+| 1 | Tech Lead & Claude Architect | `CLAUDE.md`, `.claude/`, `app/llm_router.py`, `app/config.py`, `app/admin.py` | `feat/api-core` |
+| 2 | Backend & LangGraph Engineer | `app/agents/`, `app/rag/`, `app/main.py`, `app/db.py` | `feat/api-core` |
 | 3 | Guardrails & MCP Security Engineer | `app/guardrails/`, `.mcp.json`, `mcp_pins.json`, `data/policies_as_code/` | `feat/guardrails-mcp` |
-| 4 | UI, Eval & DevOps Engineer | `ui/`, `tests/`, `scripts/run_redteam.py`, (next phase) `docker-compose.prod.yml` | `feat/ui-eval`, `feat/infra-deploy` |
+| 4 | UI, Eval & DevOps Engineer | `ui/` (incl. `theme.py`), `.streamlit/`, `tests/`, `scripts/run_redteam.py`, `reset_demo.ps1`, (next phase) `docker-compose.prod.yml` | `feat/ui-eval`, `feat/infra-deploy` |
 
 With a team of 5, split member 2's work: agents (`app/agents/`) and RAG + API (`app/rag/`, `app/main.py`).
 

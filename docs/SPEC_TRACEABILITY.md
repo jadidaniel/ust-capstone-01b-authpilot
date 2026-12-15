@@ -103,6 +103,28 @@ Status legend: ✅ implemented and tested · 🟡 implemented with a local-scope
 | Shared CLAUDE.md + skills in git | ✅ | committed |
 | PR gate: pytest + 24-control check + review | ✅ (local) | GitHub Actions workflow in the DevOps phase |
 
+## Beyond the spec: value additions
+These go past the Project 01 document. Each one keeps the spec's rules: no PHI to an LLM, router-only LLM calls, HITL on
+denials, cited output.
+
+| Addition | Where | Test |
+|---|---|---|
+| Admin role: enable/disable Claude or Ollama (timed or permanent, hidden from other users), lock the LLM mode, persisted default mode | `app/admin.py`, `/api/v1/admin/*`, policy P8, UI Admin page | `test_admin_panel_controls`, `test_c13_admin_actions_need_admin_role` |
+| Per-guardrail admin switches (only controls 5–7 to monitor-only; 21 core controls locked, 403) and an admin colour theme for all users | `app/admin.py`, `middleware.screen_question`, `/api/v1/admin/guardrails/{id}`, `/api/v1/admin/theme`, `ui/theme.py` | `test_admin_guardrail_modes_and_theme` |
+| One current draft per claim (re-triage supersedes unsigned drafts; superseded cannot be signed) | `db.supersede_drafts`, `graph.persist_node`, `main.decide` | `test_retriage_supersedes_older_unsigned_draft` |
+| Bulk sign-off of clear approvals only (server re-checks, HITL policy per item) | `POST /api/v1/determinations/bulk-approve`, `bulk_eligibility` | `test_bulk_approve_only_signs_clear_approvals` |
+| Guardrail playground (no storage, no LLM, identifiers never echoed) | `POST /api/v1/guardrails/playground`, policy P9 | `test_guardrail_playground_never_echoes_identifiers` |
+| Decision history and diff, notifications, keyboard shortcuts | `ui/streamlit_app.py` | manual (checked in a browser) |
+| Live database switch PostgreSQL ↔ SQLite and seeding/wipe from the UI | `app/db.py` (`set_backend`), `app/admin.py::seed` | `test_admin_database_switch_and_seed` |
+| One-command demo reset (archives audit logs) | `reset_demo.ps1`, `scripts/reset_demo.py` | manual |
+| Runtime LLM mode switch (Auto / Claude / Ollama / Rules only), audited | `PUT /api/v1/llm/mode`, policy P7 | `test_llm_mode_switch_is_policy_controlled` |
+| Policy evidence view: criterion next to the cited policy page (ReBAC-filtered) | `GET /api/v1/policies/{doc_id}`, memo tab | `test_policy_excerpts_and_stage_timings` |
+| Per-agent pipeline timings | `graph.py` (`memo.stage_ms`) | `test_policy_excerpts_and_stage_timings` |
+| Deterministic what-if simulator (no LLM, nothing saved) | `POST /api/v1/determinations/{id}/what-if`, memo tab | `test_what_if_is_deterministic_and_permissioned` |
+| Decision deadlines (72 h urgent / 7 days standard, CMS-0057-F), Insights dashboard (overrides, deadline risk, model mix, guardrail events) | `ui/streamlit_app.py` | manual |
+| Request-for-info letter, Markdown and printable (PDF) memo downloads, all PHI-free | `ui/streamlit_app.py` | manual |
+| Clinician UX: welcome screen, header status pills, verdict banner, tabbed memo, queue search/filters/CSV, chat-style Ask, light/dark themes, compact mode, presenter demo guide | `ui/streamlit_app.py`, `ui/theme.py`, `.streamlit/config.toml` | manual (checked in a browser) |
+
 ## Participant guide cross-check
 | Guide item | Status |
 |---|---|

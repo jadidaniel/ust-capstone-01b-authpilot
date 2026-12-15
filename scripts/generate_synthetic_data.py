@@ -152,7 +152,60 @@ CLAIMS = [
 ]
 
 
+# New claims for the "Submit claim" tab (not seeded into the DB, so submitting them adds new rows to the queue).
+SUBMIT_SAMPLES = [
+    ("internal", {
+        "claim_id": "C-2001", "payer_id": "PAYER-A", "plan_tier": "Gold", "urgency": "routine",
+        "patient": {"name": "Leopold Marchetti-Vance", "mrn": "MRN-SYN-020011", "dob": "1958-05-19",
+                    "ssn": "455-62-1093", "phone": "555-612-4470", "email": "leo.mv@example.com",
+                    "address": "19 Makebelieve Ct, Eastbrook, ZZ 00011"},
+        "provider": {"npi": "1999999911", "name": "Synthetic Joint Center"},
+        "diagnosis_codes": ["M17.11"], "procedure_codes": ["27447"],
+        "clinical_facts": {"conservative_therapy_weeks": 16, "kellgren_lawrence_grade": 4, "bmi": 29.4,
+                           "functional_limitation_documented": True, "red_flags": []},
+        "clinical_notes": "Right knee osteoarthritis, KL grade 4 on weight-bearing X-ray. Sixteen weeks of PT, NSAIDs "
+                          "and one steroid injection without relief. BMI 29.4. Cannot walk more than one block. "
+                          "Requesting total knee arthroplasty.",
+    }),
+    ("internal", {
+        "claim_id": "C-2002", "payer_id": "PAYER-B", "plan_tier": "Silver", "urgency": "routine",
+        "patient": {"name": "Sunniva Achterberg", "mrn": "MRN-SYN-020022", "dob": "1984-12-03",
+                    "ssn": "366-18-2047", "aadhaar": aadhaar("34567890123"), "phone": "+91 91234 56780",
+                    "email": "sunniva.a@example.in", "address": "5 Pretend Nagar, Pune, ZZ 411000"},
+        "provider": {"npi": "1999999912", "name": "Synthetic Spine Clinic"},
+        "diagnosis_codes": ["M54.16"], "procedure_codes": ["72148"],
+        "clinical_facts": {"conservative_therapy_weeks": 8, "red_flags": []},
+        "clinical_notes": "Lumbar radiculopathy with left leg pain for 3 months. Completed 8 weeks of physical therapy "
+                          "and NSAIDs without improvement. No bowel or bladder symptoms. Requesting MRI lumbar spine.",
+    }),
+    ("fhir", {
+        "claim_id": "C-3001", "payer_id": "PAYER-A", "plan_tier": "Silver", "urgency": "routine",
+        "patient": {"name": "Ingrid Castellanos-Moe", "mrn": "MRN-SYN-030011", "dob": "1972-08-27",
+                    "ssn": "533-40-7716", "phone": "555-830-2219", "email": "ingrid.cm@example.org",
+                    "address": "230 Invented Pkwy, Westvale, ZZ 00031"},
+        "provider": {"npi": "1999999913", "name": "Synthetic Ortho Group"},
+        "diagnosis_codes": ["M25.561"], "procedure_codes": ["73721"],
+        "clinical_facts": {"conservative_therapy_weeks": 3, "prior_imaging": ["xray"], "red_flags": []},
+        "clinical_notes": "Right knee pain for 6 weeks after a twisting injury. Three weeks of physical therapy so far. "
+                          "X-ray shows no fracture. Requesting MRI right knee without contrast.",
+    }),
+]
+
+
+def write_submit_samples() -> None:
+    sample_dir = ROOT / "data" / "samples"
+    sample_dir.mkdir(exist_ok=True)
+    for kind, c in SUBMIT_SAMPLES:
+        if kind == "fhir":
+            (sample_dir / f"{c['claim_id']}.fhir.bundle.json").write_text(json.dumps(claim_to_fhir(c), indent=2),
+                                                                          encoding="utf-8")
+        else:
+            (sample_dir / f"{c['claim_id']}.claim.json").write_text(json.dumps(c, indent=2), encoding="utf-8")
+    print(f"Wrote {len(SUBMIT_SAMPLES)} submit-form samples to {sample_dir}")
+
+
 def main() -> None:
+    write_submit_samples()
     out = ROOT / "data" / "sample_claims.json"
     payload = {"_notice": SYNTHETIC_NOTE, "claims": CLAIMS}
     out.write_text(json.dumps(payload, indent=2), encoding="utf-8")

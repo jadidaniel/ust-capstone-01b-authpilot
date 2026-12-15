@@ -54,19 +54,27 @@ def startup_checks() -> dict[str, Any]:
 
 
 def status() -> dict[str, Any]:
-    return {"enforced": get_settings().enable_security_guardrails, "controls": CONTROLS,
+    from app import admin
+
+    return {"enforced": get_settings().enable_security_guardrails, "controls": admin.guardrails_status(),
             "startup": _startup_report or startup_checks()}
 
 
 def screen_question(text: str, principal: str) -> input_rails.RailResult:
     """Input rails for free-text copilot questions (controls 5-8)."""
+    from app import admin
+
     res = input_rails.check_input(text, free_text_question=True)
     if res.violations:
-        enforced = get_settings().enable_security_guardrails
+        # Blocking needs the global switch AND at least one tripped control the admin has not set to monitor-only.
+        enforcing = [v for v in res.violations if admin.guardrail_mode(int(v.get("control") or 0)) == "enforce"]
+        enforced = get_settings().enable_security_guardrails and bool(enforcing)
         audit.security_event("L2-INPUT-RAIL", "Copilot question tripped input rails", "high", layer="L2",
                              control=res.violations[0]["control"], principal=principal,
                              action="blocked" if enforced else "monitor",
-                             details={"violations": res.violations})
+                             details={"violations": res.violations,
+                                      "monitor_only_controls": sorted({v.get("control") for v in res.violations
+                                                                       if v not in enforcing})})
         if not enforced:
             res.allowed = True
     return res

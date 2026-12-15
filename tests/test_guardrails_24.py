@@ -273,3 +273,15 @@ class TestL6Output:
 def test_all_24_controls_registered():
     ids = [c["id"] for c in middleware.CONTROLS]
     assert ids == list(range(1, 25))
+
+
+def test_c13_admin_actions_need_admin_role():
+    from app.guardrails import tool_policy
+    assert tool_policy.evaluate(["admin"], "admin.configure").allowed
+    assert tool_policy.evaluate(["admin"], "admin.seed").allowed
+    for role in ("clinician", "ops_analyst", "auditor"):
+        assert not tool_policy.evaluate([role], "admin.configure").allowed
+        assert not tool_policy.evaluate([role], "admin.seed").allowed
+    # the admin has no clinical powers (separation of duties)
+    assert not tool_policy.evaluate(["admin"], "hitl.decide").allowed
+    assert not tool_policy.evaluate(["admin"], "phi.reveal").allowed

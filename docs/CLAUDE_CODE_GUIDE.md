@@ -82,8 +82,9 @@ Connect to claims_db (read-only) and policy_docs MCP servers. Verify tool descri
    `/guardrail-gate` or `python -m pytest`.
 4. **Review the change:** `git diff` (or ask Claude "summarise what you changed").
 5. **Commit:** `git add -A && git commit -m "..."`. `.env`, the DB, logs and `.venv` are git-ignored.
-6. **Run it:** if `run_api` is running with `--reload`, the API restarts by itself; Streamlit picks up UI changes when you
-   refresh the page.
+6. **Run it:** if `run_api` is running with `--reload`, the API restarts by itself; Streamlit picks up changes to
+   `ui/streamlit_app.py` when you refresh the page (click *Rerun*). Changes to `ui/theme.py` or `.streamlit/config.toml`
+   need a UI restart (`.\run_ui.ps1`).
 
 ### When do I need to download anything?
 | Change | Action needed |

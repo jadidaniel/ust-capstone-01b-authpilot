@@ -11,3 +11,4 @@ data/.vault_key
 logs/*
 !logs/.gitkeep
 .DS_Store
+data/runtime/

@@ -68,6 +68,12 @@ class Settings:
     api_base_url: str
     slack_webhook_url: str
     egress_allowlist: tuple[str, ...] = field(default_factory=tuple)
+    db_backend: str = "auto"                 # auto | postgres | sqlite (admin panel can override at runtime)
+    admin_settings_path: Path = ROOT_DIR / "data" / "runtime" / "admin_settings.json"
+
+    @property
+    def postgres_configured(self) -> bool:
+        return self.database_url.startswith(("postgresql://", "postgres://"))
 
     @property
     def anthropic_configured(self) -> bool:
@@ -76,12 +82,12 @@ class Settings:
 
     @property
     def ollama_chat_url(self) -> str:
-        base = self.ollama_base_url.rstrip("/")
+        base = loopback_ipv4(self.ollama_base_url).rstrip("/")
         return base if base.endswith("/api/chat") else f"{base}/api/chat"
 
     @property
     def ollama_root_url(self) -> str:
-        return self.ollama_base_url.rstrip("/").removesuffix("/api/chat")
+        return loopback_ipv4(self.ollama_base_url).rstrip("/").removesuffix("/api/chat")
 
     @property
     def policy_dir(self) -> Path:
@@ -101,6 +107,19 @@ class Settings:
             "llm_provider_mode": self.llm_provider_mode,
             "auth_mode": self.auth_mode,
         }
+
+
+def loopback_ipv4(url: str) -> str:
+    """Use 127.0.0.1 instead of 'localhost' for local HTTP calls.
+
+    On Windows 'localhost' resolves to ::1 first. Ollama and uvicorn listen on 127.0.0.1 only,
+    so every call waited about 2 seconds for the IPv6 attempt to fail before retrying on IPv4.
+    """
+    p = urlparse(url if "://" in url else f"http://{url}")
+    if (p.hostname or "").lower() != "localhost":
+        return url
+    netloc = "127.0.0.1" + (f":{p.port}" if p.port else "")
+    return p._replace(netloc=netloc).geturl()
 
 
 def _hosts_from(*urls: str) -> set[str]:
@@ -135,8 +154,10 @@ def get_settings() -> Settings:
     anthropic_base = g("ANTHROPIC_BASE_URL", "https://api.anthropic.com")
     ollama_base = g("OLLAMA_BASE_URL", "http://localhost:11434")
     extra = {h.strip().lower() for h in g("EGRESS_ALLOWLIST", "localhost,127.0.0.1").split(",") if h.strip()}
-    allow = tuple(sorted(extra | _hosts_from(anthropic_base, ollama_base, g("OIDC_JWKS_URL", ""),
-                                                g("SLACK_WEBHOOK_URL", "") or "")))
+    hosts = extra | _hosts_from(anthropic_base, ollama_base, g("OIDC_JWKS_URL", ""), g("SLACK_WEBHOOK_URL", "") or "")
+    if "localhost" in hosts:
+        hosts.add("127.0.0.1")  # loopback_ipv4() rewrites localhost URLs to 127.0.0.1
+    allow = tuple(sorted(hosts))
     return Settings(
         anthropic_api_key=g("ANTHROPIC_API_KEY", ""),
         anthropic_model=g("ANTHROPIC_MODEL", "claude-sonnet-4-5"),
@@ -147,13 +168,13 @@ def get_settings() -> Settings:
         ollama_reasoning_model=g("OLLAMA_REASONING_MODEL", "") or g("OLLAMA_MODEL", "llama3.1:8b"),
         enable_security_guardrails=_bool(g("ENABLE_SECURITY_GUARDRAILS"), True),
         llm_provider_mode=(g("LLM_PROVIDER_MODE", "auto") or "auto").lower(),
-        llm_timeout_seconds=float(g("LLM_TIMEOUT_SECONDS", "20") or 20),
+        llm_timeout_seconds=float(g("LLM_TIMEOUT_SECONDS", "60") or 60),
         ollama_timeout_seconds=float(g("OLLAMA_TIMEOUT_SECONDS", "60") or 60),
         circuit_breaker_failures=int(g("CIRCUIT_BREAKER_FAILURES", "3") or 3),
         circuit_breaker_cooldown_seconds=float(g("CIRCUIT_BREAKER_COOLDOWN_SECONDS", "60") or 60),
         rate_limit_rpm=int(g("RATE_LIMIT_RPM", "60") or 60),
         tokens_per_minute=int(g("TOKENS_PER_MINUTE", "40000") or 40000),
-        latency_spike_seconds=float(g("LATENCY_SPIKE_SECONDS", "15") or 15),
+        latency_spike_seconds=float(g("LATENCY_SPIKE_SECONDS", "30") or 30),
         daily_token_budget=int(g("DAILY_TOKEN_BUDGET", "200000") or 200000),
         daily_usd_budget=float(g("DAILY_USD_BUDGET", "5.00") or 5),
         auth_mode=(g("AUTH_MODE", "dev") or "dev").lower(),
@@ -170,6 +191,8 @@ def get_settings() -> Settings:
         api_base_url=g("API_BASE_URL", "http://localhost:8000"),
         slack_webhook_url=g("SLACK_WEBHOOK_URL", "") or "",
         egress_allowlist=allow,
+        db_backend=(g("DB_BACKEND", "auto") or "auto").strip().lower(),
+        admin_settings_path=_path(g("ADMIN_SETTINGS_PATH"), "data/runtime/admin_settings.json"),
     )
 
 

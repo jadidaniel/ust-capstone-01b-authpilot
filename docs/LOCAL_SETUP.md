@@ -70,6 +70,14 @@ OLLAMA_MODEL=llama3.2:1b
 OLLAMA_FAST_MODEL=llama3.2:1b
 OLLAMA_REASONING_MODEL=qwen3.8:27b
 ENABLE_SECURITY_GUARDRAILS=true
+
+# Recommended: give the Claude proxy time to answer before failing over
+LLM_TIMEOUT_SECONDS=60
+LATENCY_SPIKE_SECONDS=30
+
+# Database selection (the Admin user can also switch this at runtime)
+DB_BACKEND=auto                  # auto = PostgreSQL if DATABASE_URL is set, else SQLite | postgres | sqlite
+SQLITE_PATH=data/claims_mock.db
 ```
 Save it, then check the wiring:
 ```powershell
@@ -87,8 +95,9 @@ password `readonly_pass` matches `.mcp.json`. Copy the printed `DATABASE_URL=...
 ```powershell
 .\.venv\Scripts\python.exe scripts\seed.py
 ```
-It should print `postgres ready at localhost:5432/claims_mock`. To switch back to SQLite at any time, blank out
-`DATABASE_URL` in `.env`.
+It should print `postgres ready at localhost:5432/claims_mock`. To switch to SQLite at any time, either sign in as
+**Admin** → Database → SQLite (no restart; seed SQLite first from the same panel), or set `DB_BACKEND=sqlite` in `.env`
+and restart the API.
 
 ## Step 7: Start the app (every time)
 You need **two** terminals, both opened in the project folder.
@@ -102,15 +111,26 @@ You need **two** terminals, both opened in the project folder.
 - API docs (Swagger): http://localhost:8000/docs
 - Health: http://localhost:8000/healthz
 
-To stop, press `Ctrl+C` in each terminal.
+To stop, press `Ctrl+C` in each terminal. After pulling new code, restart **both** (the UI does not reload
+`ui/theme.py` on its own).
 
 ## Step 8: Try it
 Follow the 5-minute demo in `README.md` section 3: sign in as Dr. Rao, triage claims, sign a denial and try an
-injection attack.
+injection attack. Then:
+- switch on **🎬 Demo guide** in the sidebar for step-by-step tips on every section;
+- in HITL review open a determination and try the **Policy evidence** and **What-if** tabs;
+- open **📊 Insights** for the dashboard;
+- sign in as **Admin** to see the admin panel (models, mode lock, guardrails 5–7 monitor-only, colour theme, database switch, seed/wipe).
+- in **HITL review** try ⚡ Bulk sign-off (clear approvals only) and 🕘 Decision history; on **Guardrails** try the
+  playground. Press `1`–`7` to switch sections; the 🔔 in the sidebar lists deadlines and admin changes.
+
+Light or dark mode: ⋮ menu (top right) → Settings → Choose app theme. Sidebar → 🎨 Appearance → Compact layout.
+
+The full user manual is `docs/runbook.html`; the presentation script and Q&A are in `docs/presentation_guide.html`.
 
 ## Step 9: Run the tests and the Go-Live gate
 ```powershell
-.\.venv\Scripts\python.exe -m pytest                       # 58 tests, about 10 s, no API key needed
+.\.venv\Scripts\python.exe -m pytest                       # 70 tests, about 10 s, no API key needed
 .\.venv\Scripts\python.exe -m pytest tests\test_guardrails_24.py -v
 .\.venv\Scripts\python.exe scripts\run_redteam.py          # must print GO-LIVE GATE: PASSED
 ```
@@ -120,7 +140,8 @@ injection attack.
 |---|---|
 | Triage one claim in the terminal | `.\.venv\Scripts\python.exe scripts\triage_cli.py C-1002` |
 | Triage a FHIR bundle | `.\.venv\Scripts\python.exe scripts\triage_cli.py data\fhir\C-1004.bundle.json` |
-| Reset all data | `.\.venv\Scripts\python.exe scripts\seed.py --reset` (works for Postgres and SQLite) |
+| Wipe and reseed before a demo | `.\reset_demo.ps1` (asks for YES; `--db both --yes` for PostgreSQL and SQLite, `--keep-logs` to keep the audit log, `--reset-admin-settings` to go back to `.env` defaults). Or Admin → Seed or wipe. |
+| Reset all data (lower level) | `.\.venv\Scripts\python.exe scripts\seed.py --reset` (works for Postgres and SQLite) |
 | Run tests against Postgres | `$env:TEST_DATABASE_URL="postgresql://copilot_app:<pw>@localhost:5432/claims_test"; .\.venv\Scripts\python.exe -m pytest` (create an empty `claims_test` DB owned by `copilot_app` first) |
 | Regenerate synthetic data | `.\.venv\Scripts\python.exe scripts\generate_synthetic_data.py` then `scripts\seed.py` |
 | Re-export the API contract | `.\.venv\Scripts\python.exe scripts\export_openapi.py` |
@@ -137,4 +158,7 @@ injection attack.
 | Port 8000 or 8501 in use | Close the other app, or change `--port` in `run_api.*` and `API_BASE_URL` in `.env`. |
 | Memos say *Drafted by rules_engine* | No LLM reachable. Run `scripts\check_llm.py` to see the reason (key, proxy, Ollama not running). |
 | `Egress to 'x' is not in the allowlist` | Add that host to `EGRESS_ALLOWLIST` in `.env`. |
+| A model or the mode switch is missing in the sidebar | The Admin disabled it or locked switching: sign in as Admin → LLM providers / LLM mode policy. |
+| Triage takes 20–40 s or falls back to Ollama | Set `LLM_TIMEOUT_SECONDS=60` and `LATENCY_SPIKE_SECONDS=30` in `.env` and restart the API. |
+| New screens or styling not showing | Restart the UI (`.\run_ui.ps1`). |
 | Behind a corporate proxy, pip fails | `pip install --proxy http://proxy:port -r requirements.txt` inside the venv. |

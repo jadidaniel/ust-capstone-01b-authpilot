@@ -21,6 +21,8 @@ os.environ.update({
     "SQLITE_PATH": str(_TMP / "test.db"),
     "CHROMA_DIR": str(_TMP / "chroma"),
     "LOG_DIR": str(_TMP / "logs"),
+    "ADMIN_SETTINGS_PATH": str(_TMP / "admin_settings.json"),
+    "DB_BACKEND": "auto",
     "DATA_DIR": str(ROOT / "data"),
     "RATE_LIMIT_RPM": "100000",
     "TOKENS_PER_MINUTE": "100000000",

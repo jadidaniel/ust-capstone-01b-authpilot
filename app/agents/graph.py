@@ -28,32 +28,46 @@ class TriageState(TypedDict, total=False):
     escalated: bool
     status: str
     error: str
+    stage_ms: dict
+
+
+def _ms(t0: float) -> int:
+    return int((time.perf_counter() - t0) * 1000)
 
 
 def intake_node(state: TriageState) -> TriageState:
+    t0 = time.perf_counter()
     res = run_intake(state["raw_claim"], user=state["user"], roles=state["roles"])
     if res.get("blocked"):
         return {"intake": res, "status": "BLOCKED", "error": res["block_reason"]}
-    return {"intake": res}
+    return {"intake": res, "stage_ms": {"intake": _ms(t0)}}
 
 
 def rag_node(state: TriageState) -> TriageState:
-    return {"rag": run_policy_rag(state["intake"]["anon_claim"], user=state["user"], roles=state["roles"])}
+    t0 = time.perf_counter()
+    rag = run_policy_rag(state["intake"]["anon_claim"], user=state["user"], roles=state["roles"])
+    return {"rag": rag, "stage_ms": {**state.get("stage_ms", {}), "policy_rag": _ms(t0)}}
 
 
 def brief_node(state: TriageState) -> TriageState:
-    return {"brief": run_clinician_brief(state["intake"], state["rag"], user=state["user"])}
+    t0 = time.perf_counter()
+    brief = run_clinician_brief(state["intake"], state["rag"], user=state["user"])
+    return {"brief": brief, "stage_ms": {**state.get("stage_ms", {}), "clinician_brief": _ms(t0)}}
 
 
 def persist_node(state: TriageState) -> TriageState:
     memo = state["brief"]["memo"]
     memo["processing_ms"] = int((time.perf_counter() - state["started"]) * 1000)  # KPI: triage prep time
+    memo["stage_ms"] = state.get("stage_ms", {})  # per-agent timings for the UI pipeline timeline
+    # structured (de-identified) facts the rules engine used: lets a reviewer run deterministic what-if scenarios
+    memo["clinical_facts"] = state["intake"]["anon_claim"].get("clinical_facts") or {}
     det_id = "DET-" + uuid.uuid4().hex[:10].upper()
     status = "PENDING_HITL" if state["brief"]["requires_clinician_hitl"] else "PENDING_REVIEW"
     db.save_determination({"id": det_id, "claim_id": memo["claim_id"], "payer_id": memo["payer_id"],
                            "patient_token": memo["patient_token"], "recommendation": memo["recommendation"],
                            "requires_clinician_hitl": state["brief"]["requires_clinician_hitl"], "status": status,
                            "memo": memo, "created_by": state["user"]})
+    db.supersede_drafts(memo["claim_id"], det_id)  # one open draft per claim: queue and HITL counts agree
     return {"determination_id": det_id, "status": status, "escalated": escalate(det_id, memo)}
 
 

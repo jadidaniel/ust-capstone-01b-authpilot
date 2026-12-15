@@ -16,6 +16,7 @@ import re
 import sqlite3
 import threading
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
@@ -87,8 +88,52 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+BACKENDS = ("postgres", "sqlite")
+_override: str | None = None                                   # set by the admin panel (persisted in admin settings)
+_forced: ContextVar[str | None] = ContextVar("db_forced", default=None)  # seeding a specific backend
+
+
+def configured_backend() -> str:
+    """Backend from .env: DB_BACKEND=postgres|sqlite, or auto (Postgres when DATABASE_URL is set)."""
+    s = get_settings()
+    if s.db_backend == "sqlite" or not s.postgres_configured:
+        return "sqlite"
+    return "postgres"
+
+
 def backend() -> str:
-    return "postgres" if get_settings().database_url.startswith(("postgresql://", "postgres://")) else "sqlite"
+    return _forced.get() or _override or configured_backend()
+
+
+def available_backends() -> list[str]:
+    return [b for b in BACKENDS if b == "sqlite" or get_settings().postgres_configured]
+
+
+def set_backend(name: str | None) -> str:
+    """Switch the live backend (None = back to .env). Postgres needs DATABASE_URL in .env."""
+    global _override
+    if name is not None and name not in available_backends():
+        raise ValueError(f"Backend '{name}' is not available (PostgreSQL needs DATABASE_URL in .env)")
+    _override = name
+    return backend()
+
+
+@contextmanager
+def using(name: str) -> Iterator[None]:
+    """Run DB calls against a specific backend (used to seed SQLite or PostgreSQL from the admin panel)."""
+    if name not in available_backends():
+        raise ValueError(f"Backend '{name}' is not available (PostgreSQL needs DATABASE_URL in .env)")
+    tok = _forced.set(name)
+    try:
+        yield
+    finally:
+        _forced.reset(tok)
+
+
+def describe() -> str:
+    """Safe display string: engine + location, never credentials."""
+    s = get_settings()
+    return f"postgres @ {s.database_url.split('@')[-1]}" if backend() == "postgres" else f"sqlite @ {_db_path()}"
 
 
 def _db_path() -> Path:
@@ -193,6 +238,20 @@ def init_db() -> None:
                 c.execute(stmt)
 
 
+def counts() -> dict[str, int]:
+    """Row counts for the admin panel (no row content)."""
+    out = {}
+    with connect() as c:
+        for t in ("claims", "determinations", "pii_vault", "agent_memory"):
+            try:
+                out[t] = int(c.execute(f"SELECT COUNT(*) AS n FROM {t}").fetchone()["n"])
+            except Exception:  # noqa: BLE001 - table not created yet
+                out[t] = 0
+                if backend() == "postgres":
+                    c._conn.rollback()
+    return out
+
+
 def _load(v: Any) -> Any:
     """JSONB comes back as dict from Postgres, TEXT as str from SQLite."""
     return json.loads(v) if isinstance(v, (str, bytes)) else v
@@ -281,6 +340,34 @@ def list_determinations(payer_ids: list[str], status: str | None = None) -> list
     sql += " ORDER BY created_at DESC"
     with connect() as c:
         return [_det_row(r) for r in c.execute(sql, args).fetchall()]
+
+
+OPEN_STATUSES = ("PENDING_HITL", "PENDING_REVIEW")
+
+
+def supersede_drafts(claim_id: str, keep_id: str) -> int:
+    """A new triage run replaces the claim's older *unsigned* drafts (signed ones stay as history)."""
+    with connect() as c:
+        cur = c.execute("UPDATE determinations SET status='SUPERSEDED' WHERE claim_id=? AND id<>? "
+                        "AND status IN (?,?)", (claim_id, keep_id, *OPEN_STATUSES))
+        return cur.rowcount
+
+
+def supersede_stale_drafts() -> int:
+    """One-off clean-up for data created before superseding existed: keep only the newest open draft per claim."""
+    with connect() as c:
+        rows = c.execute("SELECT id, claim_id FROM determinations WHERE status IN (?,?) "
+                         "ORDER BY created_at DESC, id DESC", OPEN_STATUSES).fetchall()
+        seen: set[str] = set()
+        stale = []
+        for r in rows:
+            if r["claim_id"] in seen:
+                stale.append(r["id"])
+            seen.add(r["claim_id"])
+        for i in range(0, len(stale), 200):
+            part = stale[i:i + 200]
+            c.execute(f"UPDATE determinations SET status='SUPERSEDED' WHERE id IN ({','.join('?' * len(part))})", part)
+        return len(stale)
 
 
 def record_decision(det_id: str, user: str, decision: str, comment: str) -> None:

@@ -488,6 +488,238 @@
         }
       }
     },
+    "/api/v1/determinations/bulk-approve": {
+      "post": {
+        "tags": [
+          "hitl"
+        ],
+        "summary": "Bulk Approve",
+        "description": "Sign several *clear approvals* at once. Each one is checked again on the server; anything else is skipped.",
+        "operationId": "bulk_approve_api_v1_determinations_bulk_approve_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkApproveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Bulk Approve Api V1 Determinations Bulk Approve Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/guardrails/playground": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Guardrail Playground",
+        "description": "Show which guardrails would fire on a piece of text. Nothing is stored, no LLM is called, and the\nresponse never echoes detected identifiers (only their type and a redacted copy of the text).",
+        "operationId": "guardrail_playground_api_v1_guardrails_playground_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaygroundRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Guardrail Playground Api V1 Guardrails Playground Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/determinations/{det_id}/what-if": {
+      "post": {
+        "tags": [
+          "hitl"
+        ],
+        "summary": "What If",
+        "description": "Deterministic what-if: re-run the rules engine with changed clinical facts. No LLM call, nothing is saved.",
+        "operationId": "what_if_api_v1_determinations__det_id__what_if_post",
+        "parameters": [
+          {
+            "name": "det_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Det Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatIfRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response What If Api V1 Determinations  Det Id  What If Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/policies/{doc_id}": {
+      "get": {
+        "tags": [
+          "copilot"
+        ],
+        "summary": "Policy Excerpts",
+        "description": "Sanitised, ReBAC-filtered sections of one payer policy, for the side-by-side evidence view.",
+        "operationId": "policy_excerpts_api_v1_policies__doc_id__get",
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Doc Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Policy Excerpts Api V1 Policies  Doc Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ask": {
       "post": {
         "tags": [
@@ -742,6 +974,468 @@
         }
       }
     },
+    "/api/v1/llm/mode": {
+      "put": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Set Llm Mode",
+        "description": "Switch LLM routing at runtime (not persisted: a restart goes back to LLM_PROVIDER_MODE in .env).",
+        "operationId": "set_llm_mode_api_v1_llm_mode_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LLMModeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Set Llm Mode Api V1 Llm Mode Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/guardrails/{control}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Guardrail",
+        "description": "Switch a tunable guardrail (controls 5-7) between enforce and monitor-only. Core controls are locked (403).",
+        "operationId": "admin_guardrail_api_v1_admin_guardrails__control__put",
+        "parameters": [
+          {
+            "name": "control",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Control"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardrailModeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Admin Guardrail Api V1 Admin Guardrails  Control  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/theme": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Theme",
+        "description": "Colour theme applied to every user's dashboard.",
+        "operationId": "admin_theme_api_v1_admin_theme_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThemeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Admin Theme Api V1 Admin Theme Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/status": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Status",
+        "operationId": "admin_status_api_v1_admin_status_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Admin Status Api V1 Admin Status Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/providers/{name}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Provider",
+        "description": "Enable or disable an LLM provider for everyone (persisted; optional auto re-enable after N minutes).",
+        "operationId": "admin_provider_api_v1_admin_providers__name__put",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "ollama"
+              ],
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderSwitchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Admin Provider Api V1 Admin Providers  Name  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mode-policy": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Mode Policy",
+        "description": "Allow or forbid other users switching the LLM mode, and set a persisted default mode.",
+        "operationId": "admin_mode_policy_api_v1_admin_mode_policy_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModePolicyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Admin Mode Policy Api V1 Admin Mode Policy Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/database": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Database",
+        "description": "Switch the live database between PostgreSQL and SQLite (persisted across restarts).",
+        "operationId": "admin_database_api_v1_admin_database_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatabaseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Admin Database Api V1 Admin Database Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/seed": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Seed",
+        "description": "Seed (and optionally wipe first) the PostgreSQL or SQLite database with the synthetic sample data.",
+        "operationId": "admin_seed_api_v1_admin_seed_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeedRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Admin Seed Api V1 Admin Seed Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/audit/events": {
       "get": {
         "tags": [
@@ -864,6 +1558,66 @@
         ],
         "title": "AskRequest"
       },
+      "BulkApproveRequest": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Ids"
+          },
+          "hitl_attested": {
+            "type": "boolean",
+            "title": "Hitl Attested",
+            "description": "Clinician confirms they reviewed every selected case"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Comment",
+            "default": ""
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "Only report which determinations qualify",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids",
+          "hitl_attested"
+        ],
+        "title": "BulkApproveRequest"
+      },
+      "DatabaseRequest": {
+        "properties": {
+          "backend": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "postgres",
+                  "sqlite"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backend",
+            "description": "null = back to DB_BACKEND / DATABASE_URL in .env"
+          }
+        },
+        "type": "object",
+        "required": [
+          "backend"
+        ],
+        "title": "DatabaseRequest"
+      },
       "DecisionRequest": {
         "properties": {
           "decision": {
@@ -894,6 +1648,24 @@
         ],
         "title": "DecisionRequest"
       },
+      "GuardrailModeRequest": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "enforce",
+              "monitor"
+            ],
+            "title": "Mode",
+            "description": "monitor = log only, do not block (tunable controls 5-7 only)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "title": "GuardrailModeRequest"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -906,6 +1678,33 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "LLMModeRequest": {
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "claude",
+                  "ollama",
+                  "offline"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode",
+            "description": "auto = Claude then Ollama then rules engine; claude / ollama = that provider only (rules engine if it fails); offline = rules engine only; null = back to LLM_PROVIDER_MODE from .env"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "title": "LLMModeRequest"
       },
       "MemoryRequest": {
         "properties": {
@@ -929,6 +1728,133 @@
           "source"
         ],
         "title": "MemoryRequest"
+      },
+      "ModePolicyRequest": {
+        "properties": {
+          "allow_user_mode_switch": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow User Mode Switch"
+          },
+          "default_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "claude",
+                  "ollama",
+                  "offline",
+                  "env"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Mode",
+            "description": "Persisted default LLM mode; 'env' = use LLM_PROVIDER_MODE from .env"
+          }
+        },
+        "type": "object",
+        "title": "ModePolicyRequest"
+      },
+      "PlaygroundRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "PlaygroundRequest"
+      },
+      "ProviderSwitchRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10080.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes",
+            "description": "Disable for this many minutes; omit to disable until re-enabled"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "ProviderSwitchRequest"
+      },
+      "SeedRequest": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "postgres",
+              "sqlite"
+            ],
+            "title": "Target"
+          },
+          "reset": {
+            "type": "boolean",
+            "title": "Reset",
+            "description": "Drop all tables first: deletes determinations, sign-offs and submitted claims",
+            "default": false
+          },
+          "archive_logs": {
+            "type": "boolean",
+            "title": "Archive Logs",
+            "description": "Move logs/*.jsonl to logs/archive/<timestamp>/",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "target"
+        ],
+        "title": "SeedRequest"
+      },
+      "ThemeRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "One of the themes listed in GET /api/v1/admin/status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ThemeRequest"
       },
       "TokenRequest": {
         "properties": {
@@ -1036,6 +1962,18 @@
         },
         "type": "object",
         "title": "VirtualKeyRequest"
+      },
+      "WhatIfRequest": {
+        "properties": {
+          "facts": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Facts",
+            "description": "Fact overrides, e.g. {\"conservative_therapy_weeks\": 6}"
+          }
+        },
+        "type": "object",
+        "title": "WhatIfRequest"
       }
     }
   }

@@ -4,7 +4,8 @@
     "dr.rao":      {"display": "Dr. Rao (Clinician Reviewer, both payers)", "roles": ["clinician"]},
     "nurse.kim":   {"display": "Nurse Kim (UM Nurse, Synthetica only)",      "roles": ["clinician"]},
     "analyst.lee": {"display": "Analyst Lee (Ops Analyst, Northwind only)", "roles": ["ops_analyst"]},
-    "auditor.sam": {"display": "Auditor Sam (Compliance, read-only audit)",  "roles": ["auditor"]}
+    "auditor.sam": {"display": "Auditor Sam (Compliance, read-only audit)",  "roles": ["auditor"]},
+    "admin":       {"display": "Admin (Platform administrator, no clinical access)", "roles": ["admin"]}
   },
   "tuples": [
     "team:clinical-reviewers#member@user:dr.rao",
@@ -21,6 +22,7 @@
     "payer:PAYER-B#hitl_signer@team:clinical-reviewers#member",
     "payer:PAYER-A#hitl_signer@team:synthetica-um#member",
     "system:audit#reader@user:auditor.sam",
-    "system:audit#reader@user:dr.rao"
+    "system:audit#reader@user:dr.rao",
+    "system:audit#reader@user:admin"
   ]
 }

@@ -3,9 +3,12 @@
   "policies": [
     {"id": "P1", "effect": "permit", "principal_roles": ["clinician", "ops_analyst"], "actions": ["claims_db.read", "policy_rag.search", "triage.run"]},
     {"id": "P2", "effect": "permit", "principal_roles": ["clinician"], "actions": ["hitl.decide", "phi.reveal"]},
-    {"id": "P3", "effect": "permit", "principal_roles": ["auditor", "clinician"], "actions": ["audit.read"]},
+    {"id": "P3", "effect": "permit", "principal_roles": ["auditor", "clinician", "admin"], "actions": ["audit.read"]},
     {"id": "P4", "effect": "permit", "principal_roles": ["clinician", "ops_analyst"], "actions": ["copilot.ask"]},
     {"id": "P5", "effect": "permit", "principal_roles": ["clinician"], "actions": ["subject.erase"]},
+    {"id": "P7", "effect": "permit", "principal_roles": ["clinician", "ops_analyst", "admin"], "actions": ["llm.configure"]},
+    {"id": "P8", "effect": "permit", "principal_roles": ["admin"], "actions": ["admin.configure", "admin.seed"]},
+    {"id": "P9", "effect": "permit", "principal_roles": ["clinician", "ops_analyst", "auditor", "admin"], "actions": ["guardrails.test"]},
     {"id": "P6", "effect": "permit", "principal_roles": ["clinician"], "actions": ["determination.finalize"], "when": {"hitl_attested": true}},
     {"id": "F1", "effect": "forbid", "principal_roles": ["*"], "actions": ["claims_db.write", "claims_db.delete"], "when": {"actor_type": "agent"}, "reason": "Agents have read-only DB scope"},
     {"id": "F2", "effect": "forbid", "principal_roles": ["*"], "actions": ["determination.finalize"], "when": {"hitl_attested": false}, "reason": "Determinations need explicit clinician attestation"},
