@@ -163,7 +163,8 @@ class PIIVault:
         ct = self._fernet.encrypt(value.encode()).decode()
         with db.connect() as c:
             c.execute(
-                "INSERT OR IGNORE INTO pii_vault(token,entity_type,ciphertext,subject_id,created_at) VALUES(?,?,?,?,?)",
+                "INSERT INTO pii_vault(token,entity_type,ciphertext,subject_id,created_at) VALUES(?,?,?,?,?) "
+                "ON CONFLICT(token) DO NOTHING",
                 (token, etype, ct, subject_id, db.now_iso()),
             )
         return token

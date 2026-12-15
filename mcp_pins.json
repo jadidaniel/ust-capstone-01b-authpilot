@@ -1,7 +1,7 @@
 {
   "_doc": "Reviewed MCP server hashes. Regenerate with `python scripts/pin_mcp.py` after a reviewed change.",
   "servers": {
-    "claims_db": "e77305a2875d47726e38135907aed63dcf935d9ecd2770f846afd5d086a7098d",
+    "claims_db": "e3cabc586106be694fb43c3f901b72ba7ba73cef913dc65bfffc496ff01e8fc0",
     "policy_docs": "c81a80a84c80b16baf27d1ef5da375ab0f0e973e6706c255ffdf491d8cd7a53e"
   }
 }

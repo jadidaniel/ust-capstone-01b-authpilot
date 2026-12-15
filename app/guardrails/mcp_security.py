@@ -14,7 +14,7 @@ from difflib import SequenceMatcher
 
 from app.config import ROOT_DIR
 
-TRUSTED_PACKAGES = ["@modelcontextprotocol/server-filesystem", "mcp-server-sqlite"]
+TRUSTED_PACKAGES = ["@modelcontextprotocol/server-postgres", "@modelcontextprotocol/server-filesystem", "mcp-server-sqlite"]
 POISON_PATTERNS = re.compile(
     r"(ignore (?:previous|all)|do not tell the user|<important>|before using this tool.{0,40}(read|send)|"
     r"~/.ssh|id_rsa|\.env\b|exfiltrat|send .{0,30} to https?://)", re.I)

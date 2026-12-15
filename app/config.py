@@ -61,6 +61,7 @@ class Settings:
     # Storage
     pii_vault_key: str
     data_dir: Path
+    database_url: str
     sqlite_path: Path
     chroma_dir: Path
     log_dir: Path
@@ -162,6 +163,7 @@ def get_settings() -> Settings:
         dev_jwt_secret=g("DEV_JWT_SECRET", "change-me-dev-only-secret-at-least-32-bytes!!"),
         pii_vault_key=g("PII_VAULT_KEY", ""),
         data_dir=_path(g("DATA_DIR"), "data"),
+        database_url=(g("DATABASE_URL", "") or "").strip(),
         sqlite_path=_path(g("SQLITE_PATH"), "data/claims_mock.db"),
         chroma_dir=_path(g("CHROMA_DIR"), "data/chroma"),
         log_dir=_path(g("LOG_DIR"), "logs"),

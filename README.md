@@ -40,6 +40,17 @@ cd ~/UST-Capstone/prior-auth-copilot
 ./run_ui.sh                 # terminal 2
 ```
 
+### Database: PostgreSQL (spec stack) or SQLite (zero-install default)
+By default `DATABASE_URL` is blank and the app uses SQLite, so nothing needs installing. To run on **PostgreSQL** as in
+the spec, install PostgreSQL 14+ (https://www.postgresql.org/download/) and run once:
+```powershell
+.\.venv\Scripts\python.exe scripts\setup_postgres.py --admin-url postgresql://postgres:<postgres-pw>@localhost:5432/postgres --app-password <choose>
+# paste the printed DATABASE_URL into .env, then:
+.\.venv\Scripts\python.exe scripts\seed.py
+```
+Claims are stored as JSONB together with their FHIR R4 bundle (`claims.fhir_json`). The `claims_db` MCP server uses
+`readonly_user`, which can only read the de-identified `claims_summary` view and `determinations`, never PHI or the vault.
+
 ### Optional: local fallback models
 ```bash
 ollama pull llama3.2:1b            # OLLAMA_MODEL / OLLAMA_FAST_MODEL
@@ -128,13 +139,13 @@ Streamlit HITL UI ──► FastAPI gateway (L1: OIDC/virtual keys, rate limit, 
         (ZDR headers, egress allowlist, PHI gate, canary)
                           │
                           ▼
-    SQLite (claims, vault, determinations) · logs/otel_spans.jsonl · logs/siem_events.jsonl
+    PostgreSQL / SQLite (claims+FHIR, vault, determinations) · logs/otel_spans.jsonl · logs/siem_events.jsonl
 ```
 
 * **Input formats:** the internal JSON shape or a **FHIR R4 Bundle** (Patient + Coverage + Claim, `use=preauthorization`) through `app/fhir.py`.
 * **KPIs:** `GET /api/v1/kpis` reports triage time, HITL coverage on denials, groundedness and hallucinated codes (also shown in the UI Audit tab).
 * **Contract-first:** the OpenAPI contract is in `docs/openapi.json` (regenerate it with `python scripts/export_openapi.py`).
-* **Persistence:** SQLite keeps the local copy install-free. The schema is plain SQL, ready for PostgreSQL in the Docker phase.
+* **Persistence:** PostgreSQL (JSONB FHIR mock) when `DATABASE_URL` is set, otherwise SQLite. The same portable SQL runs on both, and the full test suite passes on both (`TEST_DATABASE_URL=postgresql://... pytest`).
 * **Embeddings:** a local feature-hashing embedder, so there is no model download and it runs fully offline.
 
 ---
@@ -195,7 +206,7 @@ The tests never read your real `.env`, need no API key or Ollama, and use a fake
 | Subagents | `.claude/agents/intake-validator.md`, `policy-rag.md`, `clinician-brief.md` |
 | Slash commands | `/triage-claim <claim_id>`, `/guardrail-gate` (`.claude/commands/`) |
 | Hooks | `.claude/settings.json`: PreToolUse `scripts/check_no_phi.py`, PostToolUse `scripts/emit_otel_audit.py` |
-| MCP servers (pinned) | `.mcp.json` (`claims_db` = SQLite read, `policy_docs` = filesystem); hashes in `mcp_pins.json` |
+| MCP servers (pinned) | `.mcp.json`: `claims_db` = Postgres MCP (`readonly_user`, de-identified view only), `policy_docs` = filesystem; hashes in `mcp_pins.json`. SQLite variant: `docs/mcp.sqlite.example.json` |
 | Slack connector | set `SLACK_WEBHOOK_URL` in `.env` to post masked escalation alerts for DENY / expedited / flagged cases |
 | Claude Desktop | copy `docs/claude_desktop_config.example.json` into Claude Desktop → Settings → Developer → Edit Config |
 
@@ -241,9 +252,9 @@ docs/                  openapi.json, TEAM.md, claude_desktop_config.example.json
 ---
 
 ## 10. Next phase (not in this working copy)
-Docker Compose (Postgres + Ollama + API + UI), Nginx TLS, OTLP collector, non-root egress-restricted containers,
+Docker Compose (Postgres container + Ollama + API + UI), Nginx TLS, OTLP collector, non-root egress-restricted containers,
 `docker-compose.prod.yml` and CI (GitHub Actions running `pytest` + the red-team gate). The code is already
-structured for this: swap SQLite for Postgres, `JsonlSpanExporter` for the OTLP exporter, and run `sandbox.py`
+structured for this: point `DATABASE_URL` at the Postgres container, swap `JsonlSpanExporter` for the OTLP exporter, and run `sandbox.py`
 in a network-less container.
 
 ## 11. Pushing to the trainer's repository

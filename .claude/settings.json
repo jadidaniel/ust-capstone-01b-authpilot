@@ -8,6 +8,7 @@
       "mcp__claims_db__create_table"
     ],
     "allow": [
+      "mcp__claims_db__query",
       "mcp__claims_db__read_query",
       "mcp__claims_db__list_tables",
       "mcp__claims_db__describe_table",

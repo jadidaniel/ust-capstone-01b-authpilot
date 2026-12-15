@@ -1,12 +1,18 @@
-"""SQLite persistence: mock payer claims DB (FHIR-like), PII vault, determinations,
-agent memory, virtual keys and usage metering.
+"""Persistence: mock payer claims DB (FHIR), PII vault, determinations, agent memory,
+virtual keys and usage metering.
 
-SQLite keeps the local working copy install-free. The schema is plain SQL so it can
-move to PostgreSQL later (Docker phase) without code changes beyond the driver.
+Two interchangeable backends, chosen by ``DATABASE_URL`` in ``.env``:
+* ``postgresql://user:pass@host:5432/claims_mock`` -> PostgreSQL (spec stack; claim + FHIR
+  bundles stored as JSONB)
+* empty / ``sqlite:///data/claims_mock.db``        -> SQLite (zero-install default)
+
+All SQL below is portable (``?`` placeholders are translated for psycopg, upserts use
+``ON CONFLICT`` which both engines support).
 """
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 from contextlib import contextmanager
@@ -24,7 +30,8 @@ CREATE TABLE IF NOT EXISTS claims (
     payer_id TEXT NOT NULL,
     plan_tier TEXT NOT NULL,
     urgency TEXT,
-    resource_json TEXT NOT NULL,          -- source-of-record claim bundle (synthetic)
+    resource_json {JSON} NOT NULL,        -- source-of-record claim (synthetic)
+    fhir_json {JSON},                     -- same claim as a FHIR R4 Bundle (FHIR mock)
     received_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS pii_vault (
@@ -52,7 +59,7 @@ CREATE TABLE IF NOT EXISTS determinations (
     decided_at TEXT
 );
 CREATE TABLE IF NOT EXISTS agent_memory (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id {AUTO_ID},
     subject_id TEXT,
     fact TEXT NOT NULL,
     source TEXT NOT NULL,
@@ -69,7 +76,7 @@ CREATE TABLE IF NOT EXISTS virtual_keys (
 CREATE TABLE IF NOT EXISTS usage (
     day TEXT NOT NULL,
     principal TEXT NOT NULL,
-    tokens INTEGER NOT NULL DEFAULT 0,
+    tokens BIGINT NOT NULL DEFAULT 0,
     usd REAL NOT NULL DEFAULT 0,
     PRIMARY KEY (day, principal)
 );
@@ -80,17 +87,62 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def backend() -> str:
+    return "postgres" if get_settings().database_url.startswith(("postgresql://", "postgres://")) else "sqlite"
+
+
 def _db_path() -> Path:
     p = get_settings().sqlite_path
     p.parent.mkdir(parents=True, exist_ok=True)
     return p
 
 
+class Row(dict):
+    """Row usable as row["col"] and row[0] on both backends (like sqlite3.Row)."""
+
+    def __getitem__(self, key: Any) -> Any:
+        if isinstance(key, int):
+            return list(self.values())[key]
+        return super().__getitem__(key)
+
+
+class _PgConn:
+    """Adapter giving a psycopg connection the sqlite3-style ``execute`` API used in this app."""
+
+    _QMARK = re.compile(r"\?")
+
+    def __init__(self, url: str) -> None:
+        import psycopg  # imported lazily: only needed when DATABASE_URL is Postgres
+
+        self._conn = psycopg.connect(url, row_factory=_pg_row_factory)
+
+    def execute(self, sql: str, params: tuple | list = ()):
+        return self._conn.execute(self._QMARK.sub("%s", sql), tuple(params))
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def close(self) -> None:
+        self._conn.close()
+
+
+def _pg_row_factory(cursor):
+    names = [d.name for d in cursor.description or []]
+    return lambda values: Row(zip(names, values))
+
+
+def _sqlite_row(cursor: sqlite3.Cursor, values: tuple) -> Row:
+    return Row(zip([d[0] for d in cursor.description], values))
+
+
 @contextmanager
-def connect() -> Iterator[sqlite3.Connection]:
+def connect() -> Iterator[Any]:
     with _LOCK:
-        conn = sqlite3.connect(_db_path(), check_same_thread=False)
-        conn.row_factory = sqlite3.Row
+        if backend() == "postgres":
+            conn: Any = _PgConn(get_settings().database_url)
+        else:
+            conn = sqlite3.connect(_db_path(), check_same_thread=False)
+            conn.row_factory = _sqlite_row
         try:
             yield conn
             conn.commit()
@@ -98,26 +150,77 @@ def connect() -> Iterator[sqlite3.Connection]:
             conn.close()
 
 
+def _schema() -> list[str]:
+    pg = backend() == "postgres"
+    ddl = SCHEMA.replace("{JSON}", "JSONB" if pg else "TEXT").replace(
+        "{AUTO_ID}", "BIGSERIAL PRIMARY KEY" if pg else "INTEGER PRIMARY KEY AUTOINCREMENT")
+    return [stmt.strip() for stmt in ddl.split(";") if stmt.strip()]
+
+
+def drop_all() -> None:
+    """Danger: drops every app table (used by tests and `scripts/seed.py --reset`)."""
+    with connect() as c:
+        if backend() == "postgres":
+            c.execute("DROP VIEW IF EXISTS claims_summary")
+        for t in ("claims", "pii_vault", "determinations", "agent_memory", "virtual_keys", "usage"):
+            c.execute(f"DROP TABLE IF EXISTS {t}")
+
+
+# Postgres only: the MCP read-only role sees de-identified data only (no PHI columns, no vault).
+PG_READONLY_SQL = [
+    """CREATE OR REPLACE VIEW claims_summary AS
+       SELECT claim_id, payer_id, plan_tier, urgency,
+              resource_json->'diagnosis_codes' AS diagnosis_codes,
+              resource_json->'procedure_codes' AS procedure_codes,
+              resource_json->'clinical_facts' AS clinical_facts,
+              received_at
+       FROM claims""",
+    """DO $$ BEGIN
+         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'readonly_user') THEN
+           GRANT USAGE ON SCHEMA public TO readonly_user;
+           GRANT SELECT ON claims_summary, determinations TO readonly_user;
+         END IF;
+       END $$""",
+]
+
+
 def init_db() -> None:
     with connect() as c:
-        c.executescript(SCHEMA)
+        for stmt in _schema():
+            c.execute(stmt)
+        if backend() == "postgres":
+            for stmt in PG_READONLY_SQL:
+                c.execute(stmt)
+
+
+def _load(v: Any) -> Any:
+    """JSONB comes back as dict from Postgres, TEXT as str from SQLite."""
+    return json.loads(v) if isinstance(v, (str, bytes)) else v
 
 
 # ---------------------------------------------------------------- claims (read-mostly)
 def upsert_claim(claim: dict[str, Any]) -> None:
+    from app.fhir import claim_to_fhir
+
+    try:
+        fhir = json.dumps(claim_to_fhir(claim))
+    except (KeyError, TypeError):
+        fhir = None
     with connect() as c:
         c.execute(
-            "INSERT OR REPLACE INTO claims(claim_id,payer_id,plan_tier,urgency,resource_json,received_at) "
-            "VALUES(?,?,?,?,?,?)",
+            "INSERT INTO claims(claim_id,payer_id,plan_tier,urgency,resource_json,fhir_json,received_at) "
+            "VALUES(?,?,?,?,?,?,?) ON CONFLICT(claim_id) DO UPDATE SET payer_id=excluded.payer_id, "
+            "plan_tier=excluded.plan_tier, urgency=excluded.urgency, resource_json=excluded.resource_json, "
+            "fhir_json=excluded.fhir_json, received_at=excluded.received_at",
             (claim["claim_id"], claim["payer_id"], claim["plan_tier"], claim.get("urgency", "routine"),
-             json.dumps(claim), now_iso()),
+             json.dumps(claim), fhir, now_iso()),
         )
 
 
 def get_claim(claim_id: str) -> dict[str, Any] | None:
     with connect() as c:
         row = c.execute("SELECT resource_json FROM claims WHERE claim_id=?", (claim_id,)).fetchone()
-    return json.loads(row["resource_json"]) if row else None
+    return _load(row["resource_json"]) if row else None
 
 
 def list_claims(payer_ids: list[str]) -> list[dict[str, Any]]:
@@ -128,7 +231,7 @@ def list_claims(payer_ids: list[str]) -> list[dict[str, Any]]:
         rows = c.execute(
             f"SELECT resource_json FROM claims WHERE payer_id IN ({marks}) ORDER BY claim_id", payer_ids
         ).fetchall()
-    return [json.loads(r["resource_json"]) for r in rows]
+    return [_load(r["resource_json"]) for r in rows]
 
 
 def delete_claims_for_subject(claim_ids: list[str]) -> int:
@@ -144,17 +247,18 @@ def delete_claims_for_subject(claim_ids: list[str]) -> int:
 def save_determination(row: dict[str, Any]) -> None:
     with connect() as c:
         c.execute(
-            "INSERT OR REPLACE INTO determinations(id,claim_id,payer_id,patient_token,recommendation,"
-            "requires_clinician_hitl,status,memo_json,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO determinations(id,claim_id,payer_id,patient_token,recommendation,"
+            "requires_clinician_hitl,status,memo_json,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(id) DO UPDATE SET status=excluded.status, memo_json=excluded.memo_json",
             (row["id"], row["claim_id"], row["payer_id"], row.get("patient_token"), row["recommendation"],
              int(row["requires_clinician_hitl"]), row["status"], json.dumps(row["memo"]), row["created_by"],
              now_iso()),
         )
 
 
-def _det_row(r: sqlite3.Row) -> dict[str, Any]:
+def _det_row(r: Row) -> dict[str, Any]:
     d = dict(r)
-    d["memo"] = json.loads(d.pop("memo_json"))
+    d["memo"] = _load(d.pop("memo_json"))
     d["requires_clinician_hitl"] = bool(d["requires_clinician_hitl"])
     return d
 
@@ -202,7 +306,7 @@ def add_usage(principal: str, tokens: int, usd: float) -> None:
     with connect() as c:
         c.execute(
             "INSERT INTO usage(day,principal,tokens,usd) VALUES(?,?,?,?) "
-            "ON CONFLICT(day,principal) DO UPDATE SET tokens=tokens+excluded.tokens, usd=usd+excluded.usd",
+            "ON CONFLICT(day,principal) DO UPDATE SET tokens=usage.tokens+excluded.tokens, usd=usage.usd+excluded.usd",
             (day, principal, tokens, usd),
         )
 

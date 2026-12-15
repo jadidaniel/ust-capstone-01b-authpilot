@@ -28,6 +28,12 @@ You should see `Python 3.11.x` or newer.
 You can skip Ollama completely. Without it, the app uses Claude, and if Claude is also unreachable it falls back to the
 built-in rules engine.
 
+## Step 2b: (Optional) Install PostgreSQL (once)
+Skip this step to use SQLite, which needs no install. To match the spec stack (PostgreSQL FHIR mock + Postgres MCP):
+1. Install PostgreSQL 14 or newer from https://www.postgresql.org/download/ (Windows: the EDB installer).
+   Note the password you set for the `postgres` superuser. Keep the port at 5432.
+2. You'll create the database in Step 6b, after the project's Python environment exists.
+
 ## Step 3: Unzip the project (once)
 Unzip `authpilot-prior-auth-copilot.zip` to a permanent location, for example
 `D:\UST-Capstone\prior-auth-copilot` (Windows) or `~/UST-Capstone/prior-auth-copilot` (Mac).
@@ -72,6 +78,18 @@ Save it, then check the wiring:
 Expected output: `"provider": "claude"`. If Claude fails, you'll see `"provider": "ollama_fallback"` together with
 `fallback_reason`. If neither answers, a message says the rules engine will be used.
 
+## Step 6b: (Only if you installed PostgreSQL) create the database (once)
+```powershell
+.\.venv\Scripts\python.exe scripts\setup_postgres.py --admin-url postgresql://postgres:<postgres-pw>@localhost:5432/postgres --app-password <choose-one>
+```
+It creates the `claims_mock` database, an app role `copilot_app` and a read-only role `readonly_user`, whose default
+password `readonly_pass` matches `.mcp.json`. Copy the printed `DATABASE_URL=...` line into `.env`, then run:
+```powershell
+.\.venv\Scripts\python.exe scripts\seed.py
+```
+It should print `postgres ready at localhost:5432/claims_mock`. To switch back to SQLite at any time, blank out
+`DATABASE_URL` in `.env`.
+
 ## Step 7: Start the app (every time)
 You need **two** terminals, both opened in the project folder.
 
@@ -102,7 +120,8 @@ injection attack.
 |---|---|
 | Triage one claim in the terminal | `.\.venv\Scripts\python.exe scripts\triage_cli.py C-1002` |
 | Triage a FHIR bundle | `.\.venv\Scripts\python.exe scripts\triage_cli.py data\fhir\C-1004.bundle.json` |
-| Reset all data | delete `data\claims_mock.db`, `data\chroma\` and `logs\*.jsonl`, then `.\.venv\Scripts\python.exe scripts\seed.py` |
+| Reset all data | `.\.venv\Scripts\python.exe scripts\seed.py --reset` (works for Postgres and SQLite) |
+| Run tests against Postgres | `$env:TEST_DATABASE_URL="postgresql://copilot_app:<pw>@localhost:5432/claims_test"; .\.venv\Scripts\python.exe -m pytest` (create an empty `claims_test` DB owned by `copilot_app` first) |
 | Regenerate synthetic data | `.\.venv\Scripts\python.exe scripts\generate_synthetic_data.py` then `scripts\seed.py` |
 | Re-export the API contract | `.\.venv\Scripts\python.exe scripts\export_openapi.py` |
 | Activate the venv for plain `python`/`pytest` | `.\.venv\Scripts\Activate.ps1` (Mac: `source .venv/bin/activate`) |
@@ -110,6 +129,8 @@ injection attack.
 ## Common problems
 | Problem | Fix |
 |---|---|
+| `connection refused` on port 5432 | The PostgreSQL service isn't running (Windows: Services → postgresql-x64-NN → Start), or blank `DATABASE_URL` to use SQLite. |
+| `password authentication failed` | Re-run `setup_postgres.py` with the right `--admin-url`; it resets the role passwords. |
 | `python` not found | Reinstall Python with "Add to PATH" ticked, then open a **new** terminal. |
 | `running scripts is disabled` | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | UI shows "Cannot reach the API" | Terminal 1 (API) must be running first. |

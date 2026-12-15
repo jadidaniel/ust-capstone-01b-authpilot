@@ -15,7 +15,9 @@
 - LLM settings come ONLY from `.env` via `app/config.py:get_settings()`. Never hard-code model names, URLs or keys.
 - Citation format example: `[POL-A-TKA-27447#Page1]`.
 - Only de-identified data (vault tokens like `[[SSN_1a2b3c4d]]`) may reach an LLM prompt.
-- The `claims_db` MCP server is read-only for Claude (write tools are denied in `.claude/settings.json`).
+- The `claims_db` MCP server (PostgreSQL) connects as `readonly_user`, which can only SELECT the de-identified
+  `claims_summary` view and `determinations`. Never grant it access to `claims` or `pii_vault`.
+- Database code must stay portable across PostgreSQL and SQLite (`app/db.py`, `?` placeholders, `ON CONFLICT`).
 - The full CI gate is `pytest` (includes the red-team Go-Live gate).
 
 ## Layout

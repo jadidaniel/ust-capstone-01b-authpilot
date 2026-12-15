@@ -61,6 +61,7 @@ with st.sidebar:
         st.write(f"Claude: `{llm['claude']['model']}` "
                  f"({'key set' if llm['claude']['configured'] else 'no key'})")
         st.write(f"Ollama: {'🟢' if llm['ollama'].get('reachable') else '🔴'} `{', '.join(llm['ollama']['models'])}`")
+        st.write(f"Database: `{health.get('database')}`")
         st.write(f"Guardrails enforced: `{health['guardrails']['enforced']}` · MCP pins ok: `{health['guardrails']['mcp_pins_ok']}`")
 
 if not st.session_state.get("token"):

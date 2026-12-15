@@ -45,12 +45,16 @@ On the first start, Claude Code asks you to trust the folder. Say yes. It then a
 | Skills | `.claude/skills/claims-triage`, `policy-citation-check` | Used automatically when relevant |
 | Subagents | `.claude/agents/*.md` | IntakeValidatorAgent, PolicyRAGAgent, ClinicianBriefAgent (`/agents` lists them) |
 | Slash commands | `.claude/commands/*.md` | `/triage-claim`, `/guardrail-gate` |
-| MCP servers | `.mcp.json` | `claims_db` (SQLite, pinned) and `policy_docs` (filesystem, pinned). Claude Code asks you to approve them on first use; `/mcp` shows their status |
+| MCP servers | `.mcp.json` | `claims_db` (Postgres MCP @0.6.2, read-only role, de-identified view only) and `policy_docs` (filesystem @2.4.3), both pinned. Claude Code asks you to approve them on first use; `/mcp` shows their status |
 
 > **Mac only:** if `python` is not on your PATH, change `python` to `python3` in the two hook commands in
 > `.claude/settings.json`. Hooks run with your system Python and need no packages.
-> The MCP servers need **Node.js** (for `npx`) and **uv** (for `uvx`, https://docs.astral.sh/uv/). They download
-> once and are then cached.
+> The MCP servers need **Node.js** (for `npx`, https://nodejs.org). They download once and are then cached.
+> `claims_db` needs PostgreSQL running with the DB from `scripts/setup_postgres.py`. If you changed the read-only
+> password, set `CLAIMS_DB_URL=postgresql://readonly_user:<pw>@localhost:5432/claims_mock` before starting `claude`.
+> On SQLite only? Copy `docs/mcp.sqlite.example.json` over `.mcp.json` (it needs **uv**:
+> https://docs.astral.sh/uv/), then run `python scripts/pin_mcp.py`.
+> The spec's Postgres MCP package is officially archived upstream. It's pinned and limited to a read-only role here.
 
 ## 3. Try the spec's prompts inside Claude Code
 ```text

@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "claims_db": {
-      "command": "uvx",
-      "args": ["mcp-server-sqlite==2025.4.25", "--db-path", "./data/claims_mock.db"]
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-postgres@0.6.2", "${CLAIMS_DB_URL:-postgresql://readonly_user:readonly_pass@localhost:5432/claims_mock}"]
     },
     "policy_docs": {
       "command": "npx",

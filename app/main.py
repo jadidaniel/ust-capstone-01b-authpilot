@@ -110,7 +110,7 @@ async def _rate_limited(_: Request, exc: gateway.RateLimitError):
 # ------------------------------------------------------------------ public
 @app.get("/healthz", tags=["ops"])
 def healthz() -> dict[str, Any]:
-    return {"status": "ok", "config": get_settings().public_summary(), "llm": llm_health(),
+    return {"status": "ok", "database": db.backend(), "config": get_settings().public_summary(), "llm": llm_health(),
             "guardrails": {"enforced": get_settings().enable_security_guardrails,
                            "mcp_pins_ok": middleware.status()["startup"]["mcp"]["ok"]}}
 

@@ -30,9 +30,9 @@ def validate_fact(fact: str, source: str) -> None:
 def remember(subject_id: str, fact: str, source: str) -> int:
     validate_fact(fact, source)
     with db.connect() as c:
-        cur = c.execute("INSERT INTO agent_memory(subject_id,fact,source,created_at) VALUES(?,?,?,?)",
-                        (subject_id, fact, source, db.now_iso()))
-        return int(cur.lastrowid)
+        row = c.execute("INSERT INTO agent_memory(subject_id,fact,source,created_at) VALUES(?,?,?,?) RETURNING id",
+                        (subject_id, fact, source, db.now_iso())).fetchone()
+        return int(row["id"])
 
 
 def recall(subject_id: str, limit: int = 20) -> list[dict]:

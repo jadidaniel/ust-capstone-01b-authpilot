@@ -28,6 +28,8 @@ os.environ.update({
     "DAILY_TOKEN_BUDGET": "100000000",
     "DAILY_USD_BUDGET": "1000",
     "AUTH_MODE": "dev",
+    # Set TEST_DATABASE_URL=postgresql://... to run the whole suite against PostgreSQL
+    "DATABASE_URL": os.environ.get("TEST_DATABASE_URL", ""),
     "ENABLE_SECURITY_GUARDRAILS": "true",
 })
 
@@ -42,6 +44,8 @@ from app.rag import store  # noqa: E402
 
 reload_settings()
 reset_vault()
+if db.backend() == "postgres":
+    db.drop_all()  # tests always start from an empty database
 db.init_db()
 CLAIMS = json.loads((ROOT / "data" / "sample_claims.json").read_text())["claims"]
 for _c in CLAIMS:

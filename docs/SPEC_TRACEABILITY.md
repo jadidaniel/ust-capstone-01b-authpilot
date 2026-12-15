@@ -11,7 +11,7 @@ Status legend: ✅ implemented and tested · 🟡 implemented with a local-scope
 | FastAPI | ✅ | `app/main.py` |
 | LangGraph | ✅ | `app/agents/graph.py` (Intake → PolicyRAG → ClinicianBrief → persist) |
 | ChromaDB | ✅ | `app/rag/store.py` |
-| PostgreSQL (FHIR mock) | 🟡 | SQLite `data/claims_mock.db` (no install needed locally). Plain SQL schema, ready to move to Postgres in the Docker phase. FHIR R4 fixtures: `data/fhir/*.bundle.json`, adapter `app/fhir.py` |
+| PostgreSQL (FHIR mock) | ✅ | `DATABASE_URL=postgresql://…` → claims stored as JSONB with their FHIR R4 bundle (`claims.fhir_json`); `scripts/setup_postgres.py`. SQLite remains the zero-install fallback. FHIR fixtures: `data/fhir/*.bundle.json`, adapter `app/fhir.py`. Full test suite passes on both engines |
 | Streamlit/React | ✅ | Streamlit `ui/streamlit_app.py` |
 | Docker | ⏭️ | Deferred by agreement |
 | HIPAA, DPDP 2023/2025, EU AI Act, OWASP LLM Top 10 2025 | ✅ | Mapping in README §5 |
@@ -48,10 +48,10 @@ Status legend: ✅ implemented and tested · 🟡 implemented with a local-scope
 | Subagent IntakeValidatorAgent (`sample_claim.json`, Luhn/checksum redaction) | ✅ | `.claude/agents/intake-validator.md`; `data/sample_claim.json` |
 | Subagent PolicyRAGAgent (top-3, CPT 70553, Gold, spotlighting) | ✅ | `.claude/agents/policy-rag.md` |
 | Subagent ClinicianBriefAgent (1-page brief, citations, confidence, HITL checkbox) | ✅ | `.claude/agents/clinician-brief.md` |
-| `.mcp.json` / `claude_desktop_config.json` with pinned servers `claims_db` + `policy_docs` | 🟡 | `claims_db` uses the SQLite MCP server (Postgres in the Docker phase), version-pinned; `docs/claude_desktop_config.example.json` |
-| "Connect to claims_db (read-only)…" | ✅ | Write tools denied in `.claude/settings.json`; `mcp_pins.json` + startup scan |
+| `.mcp.json` / `claude_desktop_config.json` with pinned servers `claims_db` + `policy_docs` | ✅ | `@modelcontextprotocol/server-postgres@0.6.2` + `server-filesystem@2.4.3`, hash-pinned; `docs/claude_desktop_config.example.json` |
+| "Connect to claims_db (read-only)…" | ✅ | `readonly_user` (as in the spec) can only SELECT the de-identified `claims_summary` view + `determinations`; verified that the `claims`/`pii_vault` tables are denied; `mcp_pins.json` + startup scan |
 | Recommended: GitHub plugin | ✅ (setup) | Use `/install-github-app` in Claude Code for PR review; see CLAUDE_CODE_GUIDE §5 |
-| Recommended: PostgreSQL/SQLite MCP, Filesystem MCP | ✅ | `.mcp.json` |
+| Recommended: PostgreSQL/SQLite MCP, Filesystem MCP | ✅ | `.mcp.json` (Postgres); `docs/mcp.sqlite.example.json` (SQLite variant) |
 | Recommended: Slack connector (clinician escalation alerts) | ✅ | `app/notify.py`; set `SLACK_WEBHOOK_URL` in `.env` (masked payload only) |
 | Hooks: PreToolUse `check_no_phi.py` (Bash\|Write), PostToolUse `emit_otel_audit.py` | ✅ | `.claude/settings.json` (the matcher also covers Edit) |
 | Slash command `/triage-claim` with the exact spec prompt | ✅ | `.claude/commands/triage-claim.md` (+ `/guardrail-gate`) |
@@ -88,6 +88,7 @@ Status legend: ✅ implemented and tested · 🟡 implemented with a local-scope
 | Phase | Item | Status |
 |---|---|---|
 | Day 1 AM | Repo setup, CLAUDE.md, OpenAPI contract (`docs/openapi.json`), synthetic FHIR dataset | ✅ |
+| Day 1 AM | Postgres schema + FHIR mock | ✅ |
 | Day 1 AM | Docker Compose (Postgres + Ollama) | ⏭️ |
 | Day 1 PM | llm_router, PII vault, ChromaDB ReBAC RAG, 3-agent LangGraph; end-to-end local triage | ✅ |
 | Day 2 AM | MCP pinning, OPA policy, DLP/groundedness, HITL UI; all 24 guardrail tests pass | ✅ |
@@ -111,3 +112,19 @@ Status legend: ✅ implemented and tested · 🟡 implemented with a local-scope
 | Project 01 Prompt 1: `data/sample_claims.json` (10 requests, Gold/Silver, ICD/CPT), `data/payer_policies/knee_mri_policy.md`, claims-triage skill | ✅ |
 | Project 01 Prompt 2: app + `ui/streamlit_app.py`, redaction → policy lookup → memo with citations, HITL on denials, review/approve/reject UI | ✅ |
 | MCP via Claude Desktop config | ✅ `docs/claude_desktop_config.example.json` |
+
+## MCP configuration: Project 01 doc vs Participant Helper Guide
+The two documents show different MCP configs. **This repo follows the Project 01 doc**, because it is
+project-specific and is what gets evaluated.
+
+| | Participant guide §3.2 (generic starter for all 10 projects) | Project 01 doc §3.4 (used here) |
+|---|---|---|
+| Servers | `project_files` (whole project folder), `project_db` (SQLite `data/app.db`) | `claims_db` (PostgreSQL `claims_mock`, `readonly_user`), `policy_docs` (only `./data/payer_policies`) |
+| DB package | `npx @modelcontextprotocol/server-sqlite`: **does not exist on npm (E404)**. The official SQLite server is the Python package `mcp-server-sqlite` (run with `uvx`) | `@modelcontextprotocol/server-postgres` (exists; pinned to 0.6.2 here. Officially archived upstream, so it is pinned and confined to a read-only role) |
+| Access scope | Read/write to the whole folder, including `.env` and the vault key; full DB with write tools | Least privilege: policies folder only; DB role can only SELECT a de-identified view |
+| Pinning | None (`-y` installs latest: rug-pull risk, control 15) | Versions pinned + config hashes in `mcp_pins.json` |
+| Where | Claude Desktop config | `.mcp.json` (Claude Code) and `docs/claude_desktop_config.example.json` (Claude Desktop) |
+
+`project_files` is useful only in **Claude Desktop**, which otherwise can't see your files, so the Desktop example adds
+it, scoped to the project folder and pinned. Claude Code already works inside the folder and doesn't need it. For an
+SQLite-only setup, `docs/mcp.sqlite.example.json` uses the correct Python SQLite server (`uvx mcp-server-sqlite`).

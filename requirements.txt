@@ -6,6 +6,8 @@ pydantic==2.14.4
 python-dotenv==1.2.4
 httpx==0.29.0
 requests==2.34.2
+# PostgreSQL driver (used when DATABASE_URL is set; SQLite needs nothing)
+psycopg[binary]==3.3.10
 # LLMs (Claude primary via the official SDK; Ollama fallback is plain HTTP)
 anthropic==2.21.0
 # Multi-agent graph + RAG
