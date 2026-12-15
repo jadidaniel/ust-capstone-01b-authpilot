@@ -1,6 +1,7 @@
 """LangGraph orchestration: IntakeValidatorAgent -> PolicyRAGAgent -> ClinicianBriefAgent -> persist."""
 from __future__ import annotations
 
+import time
 import uuid
 from typing import Any, TypedDict
 
@@ -10,6 +11,8 @@ from app import db
 from app.agents.clinician_brief import run_clinician_brief
 from app.agents.intake import run_intake
 from app.agents.policy_rag import run_policy_rag
+from app.fhir import fhir_to_claim, is_fhir_bundle
+from app.notify import escalate
 from app.guardrails import audit
 
 
@@ -21,6 +24,8 @@ class TriageState(TypedDict, total=False):
     rag: dict
     brief: dict
     determination_id: str
+    started: float
+    escalated: bool
     status: str
     error: str
 
@@ -42,13 +47,14 @@ def brief_node(state: TriageState) -> TriageState:
 
 def persist_node(state: TriageState) -> TriageState:
     memo = state["brief"]["memo"]
+    memo["processing_ms"] = int((time.perf_counter() - state["started"]) * 1000)  # KPI: triage prep time
     det_id = "DET-" + uuid.uuid4().hex[:10].upper()
     status = "PENDING_HITL" if state["brief"]["requires_clinician_hitl"] else "PENDING_REVIEW"
     db.save_determination({"id": det_id, "claim_id": memo["claim_id"], "payer_id": memo["payer_id"],
                            "patient_token": memo["patient_token"], "recommendation": memo["recommendation"],
                            "requires_clinician_hitl": state["brief"]["requires_clinician_hitl"], "status": status,
                            "memo": memo, "created_by": state["user"]})
-    return {"determination_id": det_id, "status": status}
+    return {"determination_id": det_id, "status": status, "escalated": escalate(det_id, memo)}
 
 
 def _after_intake(state: TriageState) -> str:
@@ -76,10 +82,13 @@ def triage_claim(raw_claim: dict, *, user: str, roles: list[str]) -> dict[str, A
     global _GRAPH
     if _GRAPH is None:
         _GRAPH = build_graph()
+    if is_fhir_bundle(raw_claim):
+        raw_claim = fhir_to_claim(raw_claim)
     with audit.span("pipeline.triage", claim_id=raw_claim.get("claim_id"), user=user):
-        final = _GRAPH.invoke({"raw_claim": raw_claim, "user": user, "roles": roles})
+        final = _GRAPH.invoke({"raw_claim": raw_claim, "user": user, "roles": roles, "started": time.perf_counter()})
     if final.get("status") == "BLOCKED":
         return {"status": "BLOCKED", "error": final.get("error")}
     return {"status": final["status"], "determination_id": final["determination_id"],
             "memo": final["brief"]["memo"], "top_k": final["rag"]["top_k"],
-            "phi_entities_masked": final["intake"]["phi_entities_masked"]}
+            "phi_entities_masked": final["intake"]["phi_entities_masked"],
+            "processing_ms": final["brief"]["memo"]["processing_ms"], "escalated_to_slack": final.get("escalated", False)}

@@ -256,7 +256,7 @@
           "triage"
         ],
         "summary": "Triage Upload",
-        "description": "Submit a new claim bundle (JSON). Parsed in an isolated sandbox process (Control 16).",
+        "description": "Submit a new claim: internal JSON shape or a FHIR R4 Bundle (Patient + Coverage + Claim). Parsed in an isolated sandbox process (Control 16).",
         "operationId": "triage_upload_api_v1_triage_post",
         "parameters": [
           {
@@ -635,6 +635,51 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Erase Api V1 Patients  Subject Id  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kpis": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Kpis",
+        "operationId": "kpis_api_v1_kpis_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Kpis Api V1 Kpis Get"
                 }
               }
             }

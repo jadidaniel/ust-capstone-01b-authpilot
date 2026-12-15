@@ -183,9 +183,14 @@ with tab_ask:
 
 # ------------------------------------------------------------------ Submit new claim
 with tab_new:
-    st.caption("Paste a claim bundle (same shape as data/sample_claims.json). It is parsed in an isolated sandbox process.")
-    example = json.loads((Path(__file__).resolve().parent.parent / "data" / "sample_claims.json").read_text())["claims"][0]
-    example = {**example, "claim_id": "C-2001"}
+    st.caption("Paste a claim: the internal JSON shape or a FHIR R4 Bundle (see data/fhir/). "
+               "It is parsed in an isolated sandbox process.")
+    fmt = st.radio("Example format", ["Internal JSON", "FHIR R4 Bundle"], horizontal=True)
+    data_dir = Path(__file__).resolve().parent.parent / "data"
+    if fmt == "FHIR R4 Bundle":
+        example = json.loads((data_dir / "fhir" / "C-1002.bundle.json").read_text())
+    else:
+        example = {**json.loads((data_dir / "sample_claim.json").read_text()), "claim_id": "C-2001"}
     raw = st.text_area("Claim JSON", json.dumps(example, indent=2), height=360)
     if st.button("Submit & triage"):
         res, err = api("POST", "/api/v1/triage", data=raw.encode(), headers={"Content-Type": "application/json"})
@@ -196,6 +201,15 @@ with tab_new:
 
 # ------------------------------------------------------------------ Audit
 with tab_audit:
+    k, kerr = api("GET", "/api/v1/kpis")
+    if k:
+        st.markdown("**Production KPIs** (spec section 1)")
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Determinations", k["determinations"])
+        c2.metric("Avg triage time", f"{k['avg_triage_ms']} ms" if k["avg_triage_ms"] is not None else "n/a")
+        c3.metric("Denials with HITL", f"{k['denials_with_hitl_pct']}%")
+        c4.metric("Hallucinated codes", k["hallucinated_codes"])
+        st.caption(f"Avg groundedness {k['avg_groundedness']} · drafted by {k['drafted_by']} · finalised {k['finalized']}")
     events, err = api("GET", "/api/v1/audit/events", params={"limit": 200})
     if err:
         st.warning(err)

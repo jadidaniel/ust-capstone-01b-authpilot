@@ -1,0 +1,205 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "id": "bundle-C-1008",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-C-1008",
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "MRN-SYN-008845"
+          },
+          {
+            "system": "http://hl7.org/fhir/sid/us-ssn",
+            "value": "612-30-4471"
+          }
+        ],
+        "name": [
+          {
+            "text": "Lucinda Marchetti",
+            "given": [
+              "Lucinda"
+            ],
+            "family": "Marchetti"
+          }
+        ],
+        "birthDate": "1993-02-11",
+        "telecom": [
+          {
+            "system": "phone",
+            "value": "555-909-3141"
+          },
+          {
+            "system": "email",
+            "value": "lucinda.m@example.com"
+          }
+        ],
+        "address": [
+          {
+            "text": "64 Mock Parkway, Seaview, ZZ 00008"
+          }
+        ],
+        "meta": {
+          "tag": [
+            {
+              "code": "SYNTHETIC",
+              "display": "Synthetic test data - not a real patient"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-C-1008",
+        "status": "active",
+        "beneficiary": {
+          "reference": "Patient/pat-C-1008"
+        },
+        "payor": [
+          {
+            "identifier": {
+              "value": "PAYER-B"
+            }
+          }
+        ],
+        "class": [
+          {
+            "type": {
+              "text": "plan"
+            },
+            "value": "Gold"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Claim",
+        "id": "C-1008",
+        "status": "active",
+        "use": "preauthorization",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+              "code": "professional"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/pat-C-1008"
+        },
+        "provider": {
+          "identifier": {
+            "system": "http://hl7.org/fhir/sid/us-npi",
+            "value": "1999999908"
+          },
+          "display": "Synthetic Headache Center"
+        },
+        "priority": {
+          "coding": [
+            {
+              "code": "normal"
+            }
+          ]
+        },
+        "insurance": [
+          {
+            "sequence": 1,
+            "focal": true,
+            "coverage": {
+              "reference": "Coverage/cov-C-1008"
+            }
+          }
+        ],
+        "diagnosis": [
+          {
+            "sequence": 1,
+            "diagnosisCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/sid/icd-10-cm",
+                  "code": "R51.9"
+                }
+              ]
+            }
+          }
+        ],
+        "item": [
+          {
+            "sequence": 1,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://www.ama-assn.org/go/cpt",
+                  "code": "70553"
+                }
+              ]
+            }
+          }
+        ],
+        "supportingInfo": [
+          {
+            "sequence": 1,
+            "category": {
+              "text": "clinical-notes"
+            },
+            "valueString": "Chronic daily headache for 3 months, failed 6 weeks of preventive therapy, normal neuro exam."
+          },
+          {
+            "sequence": 2,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "neuro_deficit"
+                }
+              ]
+            },
+            "valueBoolean": false
+          },
+          {
+            "sequence": 3,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "failed_treatment_weeks"
+                }
+              ]
+            },
+            "valueQuantity": {
+              "value": 6
+            }
+          },
+          {
+            "sequence": 4,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "red_flags"
+                }
+              ]
+            },
+            "valueString": "list:"
+          }
+        ]
+      }
+    }
+  ]
+}

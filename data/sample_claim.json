@@ -1,0 +1,33 @@
+{
+  "claim_id": "C-1001",
+  "payer_id": "PAYER-A",
+  "plan_tier": "Gold",
+  "urgency": "routine",
+  "patient": {
+    "name": "Maria Velasquez-Thorn",
+    "mrn": "MRN-SYN-004821",
+    "dob": "1968-03-14",
+    "ssn": "512-34-7781",
+    "phone": "(555) 201-3344",
+    "email": "maria.vt@example.com",
+    "address": "41 Fictional Ave, Springfield, ZZ 00001"
+  },
+  "provider": {
+    "npi": "1999999901",
+    "name": "Synthetic Ortho Group"
+  },
+  "diagnosis_codes": [
+    "M17.11"
+  ],
+  "procedure_codes": [
+    "73721"
+  ],
+  "clinical_facts": {
+    "conservative_therapy_weeks": 8,
+    "prior_imaging": [
+      "xray"
+    ],
+    "red_flags": []
+  },
+  "clinical_notes": "Maria Velasquez-Thorn (DOB 1968-03-14) reports right knee pain for 4 months. Completed 8 weeks of physical therapy and NSAIDs without relief. Weight-bearing X-ray on 2026-10-30 shows medial joint space narrowing. Requesting MRI right knee without contrast."
+}

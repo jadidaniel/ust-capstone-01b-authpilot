@@ -23,6 +23,8 @@ os.environ.update({
     "LOG_DIR": str(_TMP / "logs"),
     "DATA_DIR": str(ROOT / "data"),
     "RATE_LIMIT_RPM": "100000",
+    "TOKENS_PER_MINUTE": "100000000",
+    "SLACK_WEBHOOK_URL": "",
     "DAILY_TOKEN_BUDGET": "100000000",
     "DAILY_USD_BUDGET": "1000",
     "AUTH_MODE": "dev",

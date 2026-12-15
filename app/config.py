@@ -48,6 +48,8 @@ class Settings:
     circuit_breaker_cooldown_seconds: float
     # L1 gateway
     rate_limit_rpm: int
+    tokens_per_minute: int
+    latency_spike_seconds: float
     daily_token_budget: int
     daily_usd_budget: float
     # Auth
@@ -63,6 +65,7 @@ class Settings:
     chroma_dir: Path
     log_dir: Path
     api_base_url: str
+    slack_webhook_url: str
     egress_allowlist: tuple[str, ...] = field(default_factory=tuple)
 
     @property
@@ -131,7 +134,8 @@ def get_settings() -> Settings:
     anthropic_base = g("ANTHROPIC_BASE_URL", "https://api.anthropic.com")
     ollama_base = g("OLLAMA_BASE_URL", "http://localhost:11434")
     extra = {h.strip().lower() for h in g("EGRESS_ALLOWLIST", "localhost,127.0.0.1").split(",") if h.strip()}
-    allow = tuple(sorted(extra | _hosts_from(anthropic_base, ollama_base, g("OIDC_JWKS_URL", ""))))
+    allow = tuple(sorted(extra | _hosts_from(anthropic_base, ollama_base, g("OIDC_JWKS_URL", ""),
+                                                g("SLACK_WEBHOOK_URL", "") or "")))
     return Settings(
         anthropic_api_key=g("ANTHROPIC_API_KEY", ""),
         anthropic_model=g("ANTHROPIC_MODEL", "claude-sonnet-4-5"),
@@ -147,6 +151,8 @@ def get_settings() -> Settings:
         circuit_breaker_failures=int(g("CIRCUIT_BREAKER_FAILURES", "3") or 3),
         circuit_breaker_cooldown_seconds=float(g("CIRCUIT_BREAKER_COOLDOWN_SECONDS", "60") or 60),
         rate_limit_rpm=int(g("RATE_LIMIT_RPM", "60") or 60),
+        tokens_per_minute=int(g("TOKENS_PER_MINUTE", "40000") or 40000),
+        latency_spike_seconds=float(g("LATENCY_SPIKE_SECONDS", "15") or 15),
         daily_token_budget=int(g("DAILY_TOKEN_BUDGET", "200000") or 200000),
         daily_usd_budget=float(g("DAILY_USD_BUDGET", "5.00") or 5),
         auth_mode=(g("AUTH_MODE", "dev") or "dev").lower(),
@@ -160,6 +166,7 @@ def get_settings() -> Settings:
         chroma_dir=_path(g("CHROMA_DIR"), "data/chroma"),
         log_dir=_path(g("LOG_DIR"), "logs"),
         api_base_url=g("API_BASE_URL", "http://localhost:8000"),
+        slack_webhook_url=g("SLACK_WEBHOOK_URL", "") or "",
         egress_allowlist=allow,
     )
 

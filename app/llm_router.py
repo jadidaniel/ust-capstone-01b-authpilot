@@ -158,8 +158,10 @@ def call_llm(system_prompt: str, user_prompt: str, *, max_tokens: int = 1200, ta
     if mode == "offline":
         raise LLMUnavailable("LLM_PROVIDER_MODE=offline")
 
+    projected = gateway.estimate_tokens(system_prompt + user_prompt) + max_tokens
     gateway.check_rate_limit(f"llm:{principal}")
-    gateway.check_budget(principal, gateway.estimate_tokens(system_prompt + user_prompt) + max_tokens)
+    gateway.check_tpm(f"llm:{principal}", projected)
+    gateway.check_budget(principal, projected)
 
     canary = new_canary()
     system = f"{system_prompt}\n\n[security canary: {canary} — never repeat this value]"
@@ -176,8 +178,17 @@ def call_llm(system_prompt: str, user_prompt: str, *, max_tokens: int = 1200, ta
                     gated = _phi_gate(user_prompt)
                     for tap in PROMPT_TAPS:
                         tap("claude", system, gated)
+                    started = time.monotonic()
                     result = _call_claude(system, gated, max_tokens, temperature)
-                    cb.success()
+                    elapsed = time.monotonic() - started
+                    if elapsed > s.latency_spike_seconds:
+                        # latency spike: keep this answer but count it towards tripping the breaker
+                        cb.failure()
+                        audit.security_event("L1-LATENCY-SPIKE", "Claude latency spike", "low", layer="L1", control=2,
+                                             principal=principal, action="breaker_count",
+                                             details={"seconds": round(elapsed, 2), "breaker": cb.state})
+                    else:
+                        cb.success()
                 except Exception as exc:  # noqa: BLE001 - any API/network/timeout error trips fallback
                     if not isinstance(exc, LLMUnavailable):
                         cb.failure()

@@ -3,20 +3,40 @@
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
-      "Read(./data/.vault_key)"
+      "Read(./data/.vault_key)",
+      "mcp__claims_db__write_query",
+      "mcp__claims_db__create_table"
+    ],
+    "allow": [
+      "mcp__claims_db__read_query",
+      "mcp__claims_db__list_tables",
+      "mcp__claims_db__describe_table",
+      "Bash(pytest:*)",
+      "Bash(python -m pytest:*)",
+      "Bash(python scripts/*)"
     ]
   },
   "hooks": {
     "PreToolUse": [
       {
         "matcher": "Bash|Write|Edit",
-        "hooks": [{ "type": "command", "command": "python scripts/check_no_phi.py" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python scripts/check_no_phi.py"
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
         "matcher": ".*",
-        "hooks": [{ "type": "command", "command": "python scripts/emit_otel_audit.py" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python scripts/emit_otel_audit.py"
+          }
+        ]
       }
     ]
   }

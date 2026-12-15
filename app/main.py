@@ -16,6 +16,7 @@ from app import db
 from app.agents.copilot_qa import ask as copilot_ask
 from app.agents.graph import triage_claim
 from app.config import get_settings
+from app.fhir import fhir_to_claim, is_fhir_bundle
 from app.guardrails import audit, gateway, memory, middleware, rebac, sandbox, tool_policy
 from app.guardrails.output_rails import restore_for
 from app.guardrails.pii_vault import get_vault
@@ -165,11 +166,13 @@ def triage_existing(claim_id: str, p: gateway.Principal = Depends(current_princi
 
 @app.post("/api/v1/triage", tags=["triage"])
 async def triage_upload(request: Request, p: gateway.Principal = Depends(current_principal)) -> dict[str, Any]:
-    """Submit a new claim bundle (JSON). Parsed in an isolated sandbox process (Control 16)."""
+    """Submit a new claim: internal JSON shape or a FHIR R4 Bundle (Patient + Coverage + Claim). Parsed in an isolated sandbox process (Control 16)."""
     _require(p, "triage.run", {"batch_size": 1})
     try:
         claim = sandbox.parse_untrusted_json(await request.body())
-    except (sandbox.SandboxError, ValueError) as exc:
+        if is_fhir_bundle(claim):
+            claim = fhir_to_claim(claim)
+    except (sandbox.SandboxError, ValueError, KeyError, IndexError) as exc:
         raise HTTPException(400, str(exc)) from exc
     if not rebac.check(p.sub, "viewer", f"payer:{claim.get('payer_id')}"):
         raise HTTPException(403, "Not authorised for this payer")
@@ -256,6 +259,30 @@ def erase(subject_id: str, p: gateway.Principal = Depends(current_principal)) ->
     audit.security_event("L3-ERASURE", "Right-to-erasure executed (DPDP/GDPR)", "info", layer="L3", control=11,
                          principal=p.sub, action="erased", details=out)
     return out
+
+
+# ------------------------------------------------------------------ KPIs (spec section 1)
+@app.get("/api/v1/kpis", tags=["ops"])
+def kpis(p: gateway.Principal = Depends(current_principal)) -> dict[str, Any]:
+    _require(p, "claims_db.read")
+    dets = db.list_determinations(rebac.allowed_payers(p.sub))
+    denials = [d for d in dets if d["recommendation"] == "DENY"]
+    times = [d["memo"].get("processing_ms") for d in dets if d["memo"].get("processing_ms") is not None]
+    ground = [d["memo"]["groundedness"]["score"] for d in dets]
+    return {
+        "determinations": len(dets),
+        "avg_triage_ms": round(sum(times) / len(times)) if times else None,
+        "denials": len(denials),
+        "denials_with_hitl_pct": round(100 * sum(d["requires_clinician_hitl"] for d in denials) / len(denials), 1) if denials else 100.0,
+        "avg_groundedness": round(sum(ground) / len(ground), 3) if ground else None,
+        "hallucinated_codes": sum(len(d["memo"]["groundedness"]["hallucinated_codes"]) for d in dets),
+        # PHI is tokenised at intake; the router's final PHI gate re-masks anything that slips through.
+        # This counts those late catches (target 0). Nothing unmasked is ever sent to Claude.
+        "phi_late_mask_events": sum(1 for e in audit.read_events(5000) if e["detection"]["rule_id"] == "L2-PII-LATE-MASK"),
+        "drafted_by": {k: sum(1 for d in dets if d["memo"]["llm"]["provider"] == k)
+                       for k in {d["memo"]["llm"]["provider"] for d in dets}},
+        "finalized": sum(1 for d in dets if d["status"] == "FINALIZED"),
+    }
 
 
 # ------------------------------------------------------------------ ops / audit

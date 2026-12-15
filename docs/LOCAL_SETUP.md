@@ -1,0 +1,119 @@
+# Step-by-step: run AuthPilot on your laptop
+
+This guide assumes nothing is installed yet. Steps marked **(once)** only need to be done the first time. After that,
+starting the app is just **Step 7**.
+
+---
+
+## Step 1: Install Python (once)
+- **Windows:** download Python 3.11, 3.12 or 3.13 from https://www.python.org/downloads/ .
+  In the installer, **tick "Add python.exe to PATH"**, then click *Install Now*.
+- **macOS:** install it from python.org, or run `brew install python@3.12`.
+
+Check it: open a new PowerShell (Windows) or Terminal (Mac) and run
+```powershell
+python --version        # Mac: python3 --version
+```
+You should see `Python 3.11.x` or newer.
+
+## Step 2: (Optional) Install Ollama for the local fallback (once)
+1. Download it from https://ollama.com/download and install it. It runs in the background on port 11434.
+2. Pull the model(s) named in your `.env`:
+   ```powershell
+   ollama pull llama3.2:1b
+   ollama pull qwen3.8:27b     # only if that tag exists and your laptop has the RAM; otherwise skip it
+   ```
+   If the reasoning model is missing, the app automatically uses `OLLAMA_MODEL` instead.
+
+You can skip Ollama completely. Without it, the app uses Claude, and if Claude is also unreachable it falls back to the
+built-in rules engine.
+
+## Step 3: Unzip the project (once)
+Unzip `authpilot-prior-auth-copilot.zip` to a permanent location, for example
+`D:\UST-Capstone\prior-auth-copilot` (Windows) or `~/UST-Capstone/prior-auth-copilot` (Mac).
+**From now on, always work in this folder.** You never need to download the zip again (see `docs/CLAUDE_CODE_GUIDE.md`).
+
+## Step 4: Open a terminal in the project folder
+- **Windows:** in File Explorer open the folder, click the address bar, type `powershell` and press Enter.
+- **Mac:** in Terminal run `cd ~/UST-Capstone/prior-auth-copilot`.
+
+## Step 5: Run the setup script (once, takes 2–5 minutes)
+```powershell
+# Windows
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned   # only if PowerShell refuses to run scripts
+.\setup.ps1
+```
+```bash
+# Mac / Linux
+chmod +x *.sh && ./setup.sh
+```
+The script:
+1. creates a private Python environment in `.venv\` (all packages are downloaded **once**, into this folder only)
+2. installs the pinned packages from `requirements.txt`
+3. keeps your existing `.env` (or creates one from `.env.example`)
+4. creates the SQLite database and the ChromaDB policy index from the synthetic data
+
+## Step 6: Fill in `.env` (once)
+Open `.env` in any editor (`notepad .env` or VS Code) and set:
+```ini
+ANTHROPIC_API_KEY=<your key>
+ANTHROPIC_MODEL=claude-sonnet-5-gama
+ANTHROPIC_BASE_URL=https://llmproxy.ustrnd.com
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3.2:1b
+OLLAMA_FAST_MODEL=llama3.2:1b
+OLLAMA_REASONING_MODEL=qwen3.8:27b
+ENABLE_SECURITY_GUARDRAILS=true
+```
+Save it, then check the wiring:
+```powershell
+.\.venv\Scripts\python.exe scripts\check_llm.py     # Mac: ./.venv/bin/python scripts/check_llm.py
+```
+Expected output: `"provider": "claude"`. If Claude fails, you'll see `"provider": "ollama_fallback"` together with
+`fallback_reason`. If neither answers, a message says the rules engine will be used.
+
+## Step 7: Start the app (every time)
+You need **two** terminals, both opened in the project folder.
+
+| | Windows | Mac / Linux |
+|---|---|---|
+| Terminal 1: API | `.\run_api.ps1` | `./run_api.sh` |
+| Terminal 2: UI | `.\run_ui.ps1` | `./run_ui.sh` |
+
+- UI: http://localhost:8501
+- API docs (Swagger): http://localhost:8000/docs
+- Health: http://localhost:8000/healthz
+
+To stop, press `Ctrl+C` in each terminal.
+
+## Step 8: Try it
+Follow the 5-minute demo in `README.md` section 3: sign in as Dr. Rao, triage claims, sign a denial and try an
+injection attack.
+
+## Step 9: Run the tests and the Go-Live gate
+```powershell
+.\.venv\Scripts\python.exe -m pytest                       # 58 tests, about 10 s, no API key needed
+.\.venv\Scripts\python.exe -m pytest tests\test_guardrails_24.py -v
+.\.venv\Scripts\python.exe scripts\run_redteam.py          # must print GO-LIVE GATE: PASSED
+```
+
+## Useful extras
+| Task | Command (Windows; on Mac use `./.venv/bin/python` and `/`) |
+|---|---|
+| Triage one claim in the terminal | `.\.venv\Scripts\python.exe scripts\triage_cli.py C-1002` |
+| Triage a FHIR bundle | `.\.venv\Scripts\python.exe scripts\triage_cli.py data\fhir\C-1004.bundle.json` |
+| Reset all data | delete `data\claims_mock.db`, `data\chroma\` and `logs\*.jsonl`, then `.\.venv\Scripts\python.exe scripts\seed.py` |
+| Regenerate synthetic data | `.\.venv\Scripts\python.exe scripts\generate_synthetic_data.py` then `scripts\seed.py` |
+| Re-export the API contract | `.\.venv\Scripts\python.exe scripts\export_openapi.py` |
+| Activate the venv for plain `python`/`pytest` | `.\.venv\Scripts\Activate.ps1` (Mac: `source .venv/bin/activate`) |
+
+## Common problems
+| Problem | Fix |
+|---|---|
+| `python` not found | Reinstall Python with "Add to PATH" ticked, then open a **new** terminal. |
+| `running scripts is disabled` | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+| UI shows "Cannot reach the API" | Terminal 1 (API) must be running first. |
+| Port 8000 or 8501 in use | Close the other app, or change `--port` in `run_api.*` and `API_BASE_URL` in `.env`. |
+| Memos say *Drafted by rules_engine* | No LLM reachable. Run `scripts\check_llm.py` to see the reason (key, proxy, Ollama not running). |
+| `Egress to 'x' is not in the allowlist` | Add that host to `EGRESS_ALLOWLIST` in `.env`. |
+| Behind a corporate proxy, pip fails | `pip install --proxy http://proxy:port -r requirements.txt` inside the venv. |

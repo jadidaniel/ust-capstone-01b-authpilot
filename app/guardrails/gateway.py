@@ -132,6 +132,22 @@ def check_rate_limit(principal: str, limit: int | None = None) -> None:
     win.append(now)
 
 
+_token_windows: dict[str, deque] = defaultdict(deque)
+
+
+def check_tpm(principal: str, tokens: int, limit: int | None = None) -> None:
+    """Tokens-per-minute cap (sliding 60 s window)."""
+    tpm = limit or get_settings().tokens_per_minute
+    now = time.monotonic()
+    win = _token_windows[principal]
+    while win and now - win[0][0] > 60:
+        win.popleft()
+    used = sum(t for _, t in win)
+    if used + tokens > tpm:
+        raise RateLimitError(f"Token rate limit exceeded ({used + tokens}/{tpm} tokens/min)")
+    win.append((now, tokens))
+
+
 def check_budget(principal: str, projected_tokens: int = 0) -> None:
     s = get_settings()
     tokens, usd = db.get_usage(principal)

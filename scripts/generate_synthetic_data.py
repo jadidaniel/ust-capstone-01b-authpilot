@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from app.fhir import claim_to_fhir  # noqa: E402
 from app.guardrails.pii_vault import luhn_valid, verhoeff_generate  # noqa: E402
 
 
@@ -156,6 +157,14 @@ def main() -> None:
     payload = {"_notice": SYNTHETIC_NOTE, "claims": CLAIMS}
     out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(f"Wrote {len(CLAIMS)} synthetic claims to {out}")
+    # single-claim file named in the spec's subagent prompt
+    (ROOT / "data" / "sample_claim.json").write_text(json.dumps(CLAIMS[0], indent=2), encoding="utf-8")
+    # synthetic FHIR R4 fixtures (Patient + Coverage + Claim bundles)
+    fhir_dir = ROOT / "data" / "fhir"
+    fhir_dir.mkdir(exist_ok=True)
+    for c in CLAIMS:
+        (fhir_dir / f"{c['claim_id']}.bundle.json").write_text(json.dumps(claim_to_fhir(c), indent=2), encoding="utf-8")
+    print(f"Wrote data/sample_claim.json and {len(CLAIMS)} FHIR bundles to {fhir_dir}")
 
 
 if __name__ == "__main__":

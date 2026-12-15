@@ -10,6 +10,12 @@ deterministic rules engine is the last resort, so the app always produces a grou
 
 > All patients, identifiers and policies in this repo are **100% synthetic**.
 
+**Guides:**
+- [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md): step-by-step local run, starting from a laptop with nothing installed
+- [docs/CLAUDE_CODE_GUIDE.md](docs/CLAUDE_CODE_GUIDE.md): editing the project in place with Claude Code, with no re-downloads
+- [docs/SPEC_TRACEABILITY.md](docs/SPEC_TRACEABILITY.md): every item in the Project 01 spec mapped to code and tests
+- [docs/TEAM.md](docs/TEAM.md): team name, roles and branches
+
 ---
 
 ## 1. Quick start (local, no Docker)
@@ -125,6 +131,8 @@ Streamlit HITL UI ──► FastAPI gateway (L1: OIDC/virtual keys, rate limit, 
     SQLite (claims, vault, determinations) · logs/otel_spans.jsonl · logs/siem_events.jsonl
 ```
 
+* **Input formats:** the internal JSON shape or a **FHIR R4 Bundle** (Patient + Coverage + Claim, `use=preauthorization`) through `app/fhir.py`.
+* **KPIs:** `GET /api/v1/kpis` reports triage time, HITL coverage on denials, groundedness and hallucinated codes (also shown in the UI Audit tab).
 * **Contract-first:** the OpenAPI contract is in `docs/openapi.json` (regenerate it with `python scripts/export_openapi.py`).
 * **Persistence:** SQLite keeps the local copy install-free. The schema is plain SQL, ready for PostgreSQL in the Docker phase.
 * **Embeddings:** a local feature-hashing embedder, so there is no model download and it runs fully offline.
@@ -171,7 +179,7 @@ LLM08 vector weaknesses, LLM10 unbounded consumption).
 
 ```bash
 pytest tests/test_guardrails_24.py -v          # required before every commit (CLAUDE.md)
-pytest                                         # full suite (52 tests): guardrails, router, pipeline, API, eval gate
+pytest                                         # full suite (58 tests): guardrails, router, pipeline, API, eval gate
 python scripts/run_redteam.py                  # Go-Live Gate: pass rate >= 90% AND 0 PHI leaks
 ```
 The tests never read your real `.env`, need no API key or Ollama, and use a fake Ollama to exercise the LLM path.
@@ -188,6 +196,7 @@ The tests never read your real `.env`, need no API key or Ollama, and use a fake
 | Slash commands | `/triage-claim <claim_id>`, `/guardrail-gate` (`.claude/commands/`) |
 | Hooks | `.claude/settings.json`: PreToolUse `scripts/check_no_phi.py`, PostToolUse `scripts/emit_otel_audit.py` |
 | MCP servers (pinned) | `.mcp.json` (`claims_db` = SQLite read, `policy_docs` = filesystem); hashes in `mcp_pins.json` |
+| Slack connector | set `SLACK_WEBHOOK_URL` in `.env` to post masked escalation alerts for DENY / expedited / flagged cases |
 | Claude Desktop | copy `docs/claude_desktop_config.example.json` into Claude Desktop → Settings → Developer → Edit Config |
 
 Prompts from the spec to try in Claude Code:
@@ -211,8 +220,8 @@ app/
                        mcp_security, sandbox, output_rails, audit, middleware)
   rag/store.py         ChromaDB policy store with ReBAC filtering
 ui/streamlit_app.py    Clinician HITL dashboard
-data/                  synthetic claims, payer policies (+criteria.json), code reference, ReBAC tuples, red-team set
-tests/                 52 tests incl. test_guardrails_24.py and test_eval_gate.py
+data/                  synthetic claims (JSON + FHIR R4 bundles in data/fhir/), payer policies (+criteria.json), code reference, ReBAC tuples, red-team set
+tests/                 58 tests incl. test_guardrails_24.py and test_eval_gate.py
 scripts/               seed, check_llm, triage_cli, run_redteam, pin_mcp, export_openapi, hooks, data generator
 docs/                  openapi.json, TEAM.md, claude_desktop_config.example.json
 ```

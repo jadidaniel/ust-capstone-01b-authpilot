@@ -72,6 +72,10 @@ def fill_missing_facts(anon: dict, principal: str, security_flags: list[str]) ->
 
 
 def run_intake(raw_claim: dict, *, user: str, roles: list[str]) -> dict[str, Any]:
+    from app.fhir import fhir_to_claim, is_fhir_bundle
+
+    if is_fhir_bundle(raw_claim):
+        raw_claim = fhir_to_claim(raw_claim)
     with audit.span("agent.intake", claim_id=raw_claim.get("claim_id"), user=user):
         missing = [f for f in REQUIRED_FIELDS if not raw_claim.get(f)]
         if missing:
