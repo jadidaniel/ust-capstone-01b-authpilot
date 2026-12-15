@@ -1,0 +1,27 @@
+{
+  "_doc": "Reference code set (subset) used to reject hallucinated or unknown ICD-10-CM / CPT codes.",
+  "icd10": {
+    "M17.0": "Bilateral primary osteoarthritis of knee",
+    "M17.11": "Unilateral primary osteoarthritis, right knee",
+    "M17.12": "Unilateral primary osteoarthritis, left knee",
+    "M23.211": "Derangement of anterior horn of medial meniscus due to old tear, right knee",
+    "M25.561": "Pain in right knee",
+    "M25.562": "Pain in left knee",
+    "S83.511A": "Sprain of anterior cruciate ligament of right knee, initial encounter",
+    "G40.909": "Epilepsy, unspecified, not intractable",
+    "G43.909": "Migraine, unspecified, not intractable",
+    "R29.818": "Other symptoms and signs involving the nervous system",
+    "R51.9": "Headache, unspecified",
+    "C71.9": "Malignant neoplasm of brain, unspecified",
+    "M54.50": "Low back pain, unspecified",
+    "M54.16": "Radiculopathy, lumbar region",
+    "M51.26": "Other intervertebral disc displacement, lumbar region",
+    "G83.4": "Cauda equina syndrome"
+  },
+  "cpt": {
+    "73721": "MRI any joint of lower extremity without contrast",
+    "27447": "Arthroplasty, knee, condyle and plateau (total knee arthroplasty)",
+    "70553": "MRI brain without contrast, followed by with contrast",
+    "72148": "MRI lumbar spine without contrast"
+  }
+}

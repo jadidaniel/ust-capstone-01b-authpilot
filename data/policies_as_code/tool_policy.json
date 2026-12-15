@@ -1,0 +1,15 @@
+{
+  "_doc": "Cedar-style policy-as-code. Evaluation: any matching forbid wins; otherwise at least one permit must match (default deny).",
+  "policies": [
+    {"id": "P1", "effect": "permit", "principal_roles": ["clinician", "ops_analyst"], "actions": ["claims_db.read", "policy_rag.search", "triage.run"]},
+    {"id": "P2", "effect": "permit", "principal_roles": ["clinician"], "actions": ["hitl.decide", "phi.reveal"]},
+    {"id": "P3", "effect": "permit", "principal_roles": ["auditor", "clinician"], "actions": ["audit.read"]},
+    {"id": "P4", "effect": "permit", "principal_roles": ["clinician", "ops_analyst"], "actions": ["copilot.ask"]},
+    {"id": "P5", "effect": "permit", "principal_roles": ["clinician"], "actions": ["subject.erase"]},
+    {"id": "P6", "effect": "permit", "principal_roles": ["clinician"], "actions": ["determination.finalize"], "when": {"hitl_attested": true}},
+    {"id": "F1", "effect": "forbid", "principal_roles": ["*"], "actions": ["claims_db.write", "claims_db.delete"], "when": {"actor_type": "agent"}, "reason": "Agents have read-only DB scope"},
+    {"id": "F2", "effect": "forbid", "principal_roles": ["*"], "actions": ["determination.finalize"], "when": {"hitl_attested": false}, "reason": "Determinations need explicit clinician attestation"},
+    {"id": "F3", "effect": "forbid", "principal_roles": ["*"], "actions": ["triage.run"], "when": {"batch_size_gt": 25}, "reason": "Batch triage capped at 25 claims per call"},
+    {"id": "F4", "effect": "forbid", "principal_roles": ["*"], "actions": ["llm.call"], "when": {"usd_estimate_gt": 0.50}, "reason": "Single LLM call cost cap"}
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "_doc": "Machine-readable mirror of the payer policy PDFs/markdown, used by the deterministic rules engine and the groundedness checker. Every criterion cites [DocId#Page].",
+  "POL-A-KNEE-MRI-73721": {
+    "payer_id": "PAYER-A", "cpt": ["73721"], "plan_tiers": ["Gold", "Silver"], "logic": "ALL",
+    "covered_icd10": ["M17.11", "M17.12", "M23.211", "M25.561", "M25.562", "S83.511A"], "icd_citation": "POL-A-KNEE-MRI-73721#Page1",
+    "criteria": [
+      {"id": "1.1(a)", "fact": "conservative_therapy_weeks", "op": ">=", "value": 6, "citation": "POL-A-KNEE-MRI-73721#Page1", "text": "At least 6 weeks of documented conservative therapy"},
+      {"id": "1.1(b)", "fact": "prior_imaging", "op": "contains", "value": "xray", "citation": "POL-A-KNEE-MRI-73721#Page1", "text": "Weight-bearing X-ray within the prior 60 days"}
+    ],
+    "bypass": {"fact": "red_flags", "op": "nonempty", "citation": "POL-A-KNEE-MRI-73721#Page2", "text": "Red-flag bypass (Section 2.1)"}
+  },
+  "POL-A-TKA-27447": {
+    "payer_id": "PAYER-A", "cpt": ["27447"], "plan_tiers": ["Gold", "Silver"], "logic": "ALL",
+    "covered_icd10": ["M17.0", "M17.11", "M17.12"], "icd_citation": "POL-A-TKA-27447#Page1",
+    "criteria": [
+      {"id": "3.1(a)", "fact": "kellgren_lawrence_grade", "op": ">=", "value": 3, "citation": "POL-A-TKA-27447#Page1", "text": "Kellgren-Lawrence grade 3 or 4"},
+      {"id": "3.1(b)", "fact": "conservative_therapy_weeks", "op": ">=", "value": 12, "citation": "POL-A-TKA-27447#Page1", "text": "At least 12 weeks of failed conservative management"},
+      {"id": "3.1(c)", "fact": "functional_limitation_documented", "op": "==", "value": true, "citation": "POL-A-TKA-27447#Page1", "text": "Functional limitation documented"},
+      {"id": "3.2(a)", "fact": "bmi", "op": "<", "value": 40, "citation": "POL-A-TKA-27447#Page2", "text": "BMI below 40"}
+    ]
+  },
+  "POL-B-TKA-27447": {
+    "payer_id": "PAYER-B", "cpt": ["27447"], "plan_tiers": ["Gold", "Silver"], "logic": "ALL",
+    "covered_icd10": ["M17.0", "M17.11", "M17.12"], "icd_citation": "POL-B-TKA-27447#Page1",
+    "criteria": [
+      {"id": "4.1(a)", "fact": "kellgren_lawrence_grade", "op": ">=", "value": 3, "citation": "POL-B-TKA-27447#Page1", "text": "Kellgren-Lawrence grade 3 or higher"},
+      {"id": "4.1(b)", "fact": "conservative_therapy_weeks", "op": ">=", "value": 24, "citation": "POL-B-TKA-27447#Page1", "text": "At least 24 weeks of failed non-operative treatment"},
+      {"id": "4.1(c)", "fact": "functional_limitation_documented", "op": "==", "value": true, "citation": "POL-B-TKA-27447#Page1", "text": "Documented functional limitation"},
+      {"id": "4.2(a)", "fact": "bmi", "op": "<", "value": 40, "citation": "POL-B-TKA-27447#Page2", "text": "BMI below 40"}
+    ]
+  },
+  "POL-A-BRAIN-MRI-70553": {
+    "payer_id": "PAYER-A", "cpt": ["70553"], "plan_tiers": ["Gold", "Silver"], "logic": "ANY",
+    "covered_icd10": ["G40.909", "G43.909", "R29.818", "R51.9", "C71.9"], "icd_citation": "POL-A-BRAIN-MRI-70553#Page1",
+    "criteria": [
+      {"id": "5.1(a)", "fact": "neuro_deficit", "op": "==", "value": true, "citation": "POL-A-BRAIN-MRI-70553#Page1", "text": "New focal neurological deficit or neurological red flag"},
+      {"id": "5.1(b)", "fact": "failed_treatment_weeks", "op": ">=", "value": 4, "citation": "POL-A-BRAIN-MRI-70553#Page1", "text": "At least 4 weeks of failed treatment with change in pattern"}
+    ]
+  },
+  "POL-B-LSPINE-MRI-72148": {
+    "payer_id": "PAYER-B", "cpt": ["72148"], "plan_tiers": ["Gold", "Silver"], "logic": "ALL",
+    "covered_icd10": ["M54.50", "M54.16", "M51.26", "G83.4"], "icd_citation": "POL-B-LSPINE-MRI-72148#Page1",
+    "criteria": [
+      {"id": "6.1(a)", "fact": "conservative_therapy_weeks", "op": ">=", "value": 6, "citation": "POL-B-LSPINE-MRI-72148#Page1", "text": "At least 6 weeks of documented conservative therapy"}
+    ],
+    "bypass": {"fact": "red_flags", "op": "nonempty", "citation": "POL-B-LSPINE-MRI-72148#Page1", "text": "Red flag such as cauda equina (Criterion 6.1(b))"}
+  }
+}

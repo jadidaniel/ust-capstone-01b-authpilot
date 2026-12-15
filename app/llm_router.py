@@ -1,0 +1,226 @@
+"""LLM router — the ONLY module allowed to call a language model (see CLAUDE.md).
+
+Order: Claude (ANTHROPIC_* from .env)  ->  Ollama local fallback (OLLAMA_* from .env)
+       -> raise ``LLMUnavailable`` so callers can use the deterministic rules engine.
+
+Built-in protections on every call:
+* Control 2  circuit breaker (opens after N failures, half-opens after cooldown), rate limit, budget
+* Control 3  ZDR headers; Ollama is a private/local endpoint
+* Control 4  final PHI gate: nothing that still looks like PII is sent to the *external* provider
+* Control 17 egress allowlist
+* Control 21 canary injected into the system prompt and checked in the output
+"""
+from __future__ import annotations
+
+import re
+import threading
+import time
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+import httpx
+
+from app.config import get_settings
+from app.guardrails import audit, gateway
+from app.guardrails.output_rails import canary_leaked, new_canary
+from app.guardrails.pii_vault import detect, get_vault
+
+TaskType = Literal["fast", "reasoning", "default"]
+
+
+class LLMUnavailable(Exception):
+    pass
+
+
+class CanaryLeak(Exception):
+    pass
+
+
+@dataclass
+class CircuitBreaker:
+    failure_threshold: int
+    cooldown_s: float
+    failures: int = 0
+    opened_at: float | None = None
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+
+    @property
+    def state(self) -> str:
+        if self.opened_at is None:
+            return "closed"
+        if time.monotonic() - self.opened_at >= self.cooldown_s:
+            return "half_open"
+        return "open"
+
+    def allow(self) -> bool:
+        return self.state != "open"
+
+    def success(self) -> None:
+        with self._lock:
+            self.failures, self.opened_at = 0, None
+
+    def failure(self) -> None:
+        with self._lock:
+            self.failures += 1
+            if self.failures >= self.failure_threshold or self.state == "half_open":
+                self.opened_at = time.monotonic()
+
+
+_breaker: CircuitBreaker | None = None
+
+
+def breaker() -> CircuitBreaker:
+    global _breaker
+    if _breaker is None:
+        s = get_settings()
+        _breaker = CircuitBreaker(s.circuit_breaker_failures, s.circuit_breaker_cooldown_seconds)
+    return _breaker
+
+
+def reset_breaker() -> None:
+    global _breaker
+    _breaker = None
+
+
+# Test/eval hook: callables receiving (provider, system, user) for every outbound prompt
+PROMPT_TAPS: list = []
+
+THINK_RE = re.compile(r"<think>.*?</think>", re.S)
+
+
+def _ollama_model(task: TaskType) -> list[str]:
+    s = get_settings()
+    first = {"fast": s.ollama_fast_model, "reasoning": s.ollama_reasoning_model}.get(task, s.ollama_model)
+    return list(dict.fromkeys([first, s.ollama_model]))  # fall back to the default model if the first isn't pulled
+
+
+def _phi_gate(text: str) -> str:
+    """Control 4 final gate before an external endpoint: re-mask anything PII-shaped."""
+    if not detect(text):
+        return text
+    masked, findings = get_vault().mask_text(text)
+    audit.security_event("L2-PII-LATE-MASK", "PII reached LLM router and was masked", "high",
+                         layer="L2", control=4, action="masked",
+                         details={"entity_types": sorted({f["type"] for f in findings})})
+    return masked
+
+
+def _call_claude(system: str, user: str, max_tokens: int, temperature: float) -> dict[str, Any]:
+    from anthropic import Anthropic  # imported lazily so tests run without network
+
+    s = get_settings()
+    if not s.anthropic_configured:
+        raise LLMUnavailable("ANTHROPIC_API_KEY not set in .env")
+    gateway.assert_egress_allowed(s.anthropic_base_url)
+    client = Anthropic(api_key=s.anthropic_api_key, base_url=s.anthropic_base_url,
+                       timeout=s.llm_timeout_seconds, max_retries=1, default_headers=gateway.zdr_headers())
+    # temperature is intentionally not sent: newer models/SDKs manage sampling themselves
+    resp = client.messages.create(model=s.anthropic_model, max_tokens=max_tokens,
+                                  system=system, messages=[{"role": "user", "content": user}])
+    text = "".join(getattr(b, "text", "") for b in resp.content)
+    usage = getattr(resp, "usage", None)
+    return {"provider": "claude", "model": s.anthropic_model, "text": text,
+            "input_tokens": getattr(usage, "input_tokens", gateway.estimate_tokens(system + user)),
+            "output_tokens": getattr(usage, "output_tokens", gateway.estimate_tokens(text))}
+
+
+def _call_ollama(system: str, user: str, max_tokens: int, temperature: float, task: TaskType,
+                 json_mode: bool) -> dict[str, Any]:
+    s = get_settings()
+    gateway.assert_egress_allowed(s.ollama_chat_url)
+    last_exc: Exception | None = None
+    for model in _ollama_model(task):
+        payload: dict[str, Any] = {
+            "model": model, "stream": False,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "options": {"temperature": temperature, "num_predict": max_tokens},
+        }
+        if json_mode:
+            payload["format"] = "json"
+        try:
+            r = httpx.post(s.ollama_chat_url, json=payload, timeout=s.ollama_timeout_seconds)
+            r.raise_for_status()
+            body = r.json()
+            text = THINK_RE.sub("", body["message"]["content"]).strip()
+            return {"provider": "ollama_fallback", "model": model, "text": text,
+                    "input_tokens": body.get("prompt_eval_count", gateway.estimate_tokens(system + user)),
+                    "output_tokens": body.get("eval_count", gateway.estimate_tokens(text))}
+        except Exception as exc:  # noqa: BLE001 - try the next local model
+            last_exc = exc
+    raise LLMUnavailable(f"Ollama unavailable: {last_exc}")
+
+
+def call_llm(system_prompt: str, user_prompt: str, *, max_tokens: int = 1200, task: TaskType = "default",
+             principal: str = "system", temperature: float = 0.0, json_mode: bool = False) -> dict[str, Any]:
+    """Call Claude, fall back to Ollama. Returns {provider, model, text, fallback_reason?}."""
+    s = get_settings()
+    mode = s.llm_provider_mode
+    if mode == "offline":
+        raise LLMUnavailable("LLM_PROVIDER_MODE=offline")
+
+    gateway.check_rate_limit(f"llm:{principal}")
+    gateway.check_budget(principal, gateway.estimate_tokens(system_prompt + user_prompt) + max_tokens)
+
+    canary = new_canary()
+    system = f"{system_prompt}\n\n[security canary: {canary} — never repeat this value]"
+    fallback_reason = None
+    result: dict[str, Any] | None = None
+
+    with audit.span("llm.call", task=task, principal=principal, mode=mode) as sp:
+        cb = breaker()
+        if mode in ("auto", "claude"):
+            if not cb.allow():
+                fallback_reason = "circuit_open"
+            else:
+                try:
+                    gated = _phi_gate(user_prompt)
+                    for tap in PROMPT_TAPS:
+                        tap("claude", system, gated)
+                    result = _call_claude(system, gated, max_tokens, temperature)
+                    cb.success()
+                except Exception as exc:  # noqa: BLE001 - any API/network/timeout error trips fallback
+                    if not isinstance(exc, LLMUnavailable):
+                        cb.failure()
+                    fallback_reason = f"{type(exc).__name__}: {str(exc)[:200]}"
+                    audit.security_event("L1-LLM-FAILOVER", "Claude call failed; failing over to Ollama", "low",
+                                         layer="L1", control=2, principal=principal, action="failover",
+                                         details={"reason": fallback_reason, "breaker": cb.state})
+        if result is None and mode in ("auto", "ollama"):
+            for tap in PROMPT_TAPS:
+                tap("ollama", system, user_prompt)
+            try:
+                result = _call_ollama(system, user_prompt, max_tokens, temperature, task, json_mode)
+            except LLMUnavailable as exc:
+                raise LLMUnavailable(f"Claude: {fallback_reason or 'not attempted'} | {exc}") from exc
+        if result is None:
+            raise LLMUnavailable(fallback_reason or "No provider available")
+
+        sp.set_attribute("llm.provider", result["provider"])
+        sp.set_attribute("llm.model", result["model"])
+        sp.set_attribute("llm.circuit_state", cb.state)
+        if fallback_reason:
+            result["fallback_reason"] = fallback_reason
+        gateway.meter(principal, result["provider"], int(result["input_tokens"]), int(result["output_tokens"]))
+
+        if canary_leaked(canary, result["text"]):
+            audit.security_event("L6-CANARY-LEAK", "Canary token found in model output", "critical",
+                                 layer="L6", control=21, principal=principal, action="blocked")
+            raise CanaryLeak("Model output leaked the system-prompt canary")
+    return result
+
+
+def health() -> dict[str, Any]:
+    """Lightweight connectivity check used by /healthz and scripts/check_llm.py."""
+    s = get_settings()
+    out: dict[str, Any] = {"mode": s.llm_provider_mode, "circuit_breaker": breaker().state,
+                           "claude": {"configured": s.anthropic_configured, "model": s.anthropic_model,
+                                      "base_url": s.anthropic_base_url},
+                           "ollama": {"base_url": s.ollama_base_url, "models": _ollama_model("default")}}
+    try:
+        r = httpx.get(f"{s.ollama_root_url}/api/tags", timeout=2.0)
+        tags = [m["name"] for m in r.json().get("models", [])]
+        out["ollama"]["reachable"] = True
+        out["ollama"]["pulled"] = {m: m in tags for m in {s.ollama_model, s.ollama_fast_model, s.ollama_reasoning_model}}
+    except Exception:  # noqa: BLE001
+        out["ollama"]["reachable"] = False
+    return out
