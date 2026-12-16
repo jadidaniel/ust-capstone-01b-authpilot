@@ -1,0 +1,16 @@
+# keep secrets, local state and machine-specific files out of the image
+.env
+.env.*
+!.env.example
+data/.vault_key
+data/chroma/
+data/runtime/
+data/*.db
+logs/
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.git/
+*.zip
+*.patch

@@ -57,7 +57,7 @@
 <div class="wrap"><nav>
 <b>Overview</b><a href="#legend">Legend and data stores</a><a href="#big">Big picture</a><a href="#boot">Startup: policies → ChromaDB</a><a href="#llm">Inside one LLM call</a>
 <b>Screens</b><a href="#signin">Sign-in and sidebar</a><a href="#queue">Claims queue + triage</a><a href="#hitl">HITL review</a><a href="#insights">Insights</a><a href="#ask">Ask policy</a><a href="#submit">Submit claim</a><a href="#audit">Audit log</a><a href="#guard">Guardrails</a><a href="#admin">Admin</a>
-<b>Reference</b><a href="#matrix">Screen × source matrix</a><a href="#leaves">What leaves the laptop</a><a href="#qa">Q&amp;A one-liners</a>
+<b>Reference</b><a href="#matrix">Screen × source matrix</a><a href="#leaves">What leaves the laptop</a><a href="#docker">Docker deployment</a><a href="#qa">Q&amp;A one-liners</a>
 </nav><main>
 
 <section id="legend"><h2>1. Legend and data stores</h2>
@@ -73,7 +73,7 @@
 <tr><td><span class="tag t-file">project file</span> Code reference</td><td><code>data/code_reference.json</code></td><td>Valid ICD-10 / CPT codes, used to flag unknown or invented codes</td><td>You</td></tr>
 <tr><td><span class="tag t-file">project file</span> Users and permissions</td><td><code>data/rebac_tuples.json</code></td><td>Demo users, roles, and who may view, reveal PHI for or sign each payer</td><td>You</td></tr>
 <tr><td><span class="tag t-file">project file</span> Policy-as-code</td><td><code>data/policies_as_code/tool_policy.json</code></td><td>Permit / forbid rules (P1–P9, F1–F4) checked before every action</td><td>You</td></tr>
-<tr><td><span class="tag t-file">project file</span> Seed and samples</td><td><code>data/sample_claims.json</code>, <code>data/fhir/</code>, <code>data/samples/</code></td><td>10 seed claims, their FHIR bundles, the Submit samples and the guardrail-playground samples</td><td>You</td></tr>
+<tr><td><span class="tag t-file">project file</span> Seed and samples</td><td><code>data/sample_claims.json</code>, <code>data/fhir_seed/</code>, <code>data/fhir/</code>, <code>data/samples/</code></td><td>13 seed claims (10 internal JSON + 3 FHIR R4 bundles in <code>fhir_seed/</code>), FHIR copies of the 10 JSON claims (test fixtures), the Submit samples and the guardrail-playground samples</td><td>You</td></tr>
 <tr><td><span class="tag t-file">project file</span> Config</td><td><code>.env</code></td><td>LLM keys, models, URLs, DB URL, limits. Read once at API start</td><td>You</td></tr>
 <tr><td><span class="tag t-file">project file</span> Vector index</td><td><code>data/chroma/</code></td><td>ChromaDB collection: one vector per policy section + metadata (payer, CPT, tier, citation)</td><td>Built from the policy .md files by <code>seed.py</code> or on first start</td></tr>
 <tr><td><span class="tag t-db">database</span> <code>claims</code></td><td>Postgres <code>claims_mock</code> (or <code>data/claims_mock.db</code>)</td><td>Each claim as submitted (with PHI) + its FHIR bundle</td><td>Seed, Submit claim</td></tr>
@@ -112,7 +112,7 @@
 <div class="st"><b>4. Embed</b>768-number vector per section, computed locally (feature hashing of words and word pairs; no model download, no internet)</div><div class="ar">→</div>
 <div class="st"><b>5. Store</b><span class="tag t-file">project file</span> ChromaDB collection in <code>data/chroma/</code>, cosine similarity</div></div>
 <p>When: on first API start if the collection is empty, or whenever you run <code>python scripts\seed.py</code>. Edit a policy → re-run seed → new vectors. The LLM is never retrained.</p>
-<p>The API start also: creates any missing DB tables, loads the 10 seed claims from <code>data/sample_claims.json</code> if the claims table is empty, and verifies the MCP pins (<code>mcp_pins.json</code>).</p></section>
+<p>The API start also: creates any missing DB tables, loads the 13 seed claims (10 from <code>data/sample_claims.json</code> + 3 FHIR R4 bundles from <code>data/fhir_seed/</code>, converted by <code>fhir_to_claim</code>) if the claims table is empty, and verifies the MCP pins (<code>mcp_pins.json</code>).</p></section>
 
 <section id="llm"><h2>4. Inside one LLM call (shared by triage, fact extraction and Ask)</h2>
 <p>Only <code>app/llm_router.py</code> may call a model. Every call goes through these steps:</p>
@@ -137,7 +137,7 @@
 
 <section id="queue"><h2>6. Claims queue and the 3-agent triage</h2>
 <h3>Loading the queue</h3>
-<p><code>GET /api/v1/claims</code> → <span class="tag t-db">database</span> <code>claims</code>, filtered to payers you may view (<span class="tag t-file">project file</span> rebac_tuples.json). Patients appear only as tokens. Draft/status/deadline badges come from <code>GET /api/v1/determinations</code> (<span class="tag t-db">database</span>). Search, filters and CSV export run in the browser.</p>
+<p><code>GET /api/v1/claims</code> → <span class="tag t-db">database</span> <code>claims</code>, filtered to payers you may view (<span class="tag t-file">project file</span> rebac_tuples.json). Patients appear only as tokens; the <b>Source</b> column shows JSON or FHIR R4 (from the stored claim's <code>source_format</code>). Draft/status/deadline badges come from <code>GET /api/v1/determinations</code> (<span class="tag t-db">database</span>). Search, filters and CSV export run in the browser.</p>
 <h3>Clicking "Run 3-agent triage" (<code>POST /api/v1/triage/{claim_id}</code>)</h3>
 <div class="flow">
 <div class="st"><b>0. Load claim</b><span class="tag t-db">database</span> claims row (contains real synthetic PHI)</div><div class="ar">→</div>
@@ -202,7 +202,7 @@
 <li>Then exactly the same 3-agent pipeline as section 6.</li></ol></section>
 
 <section id="audit"><h2>11. Audit log</h2>
-<p><code>GET /api/v1/audit/events</code> (auditors, clinicians and admin) reads the last events from <span class="tag t-log">log</span> <code>logs/siem_events.jsonl</code>; KPI tiles from <code>/kpis</code>. Detail columns never contain PHI values, only types and counts.</p></section>
+<p><code>GET /api/v1/audit/events</code> (auditors, clinicians and admin) reads the last events from <span class="tag t-log">log</span> <code>logs/siem_events.jsonl</code>; KPI tiles from <code>/kpis</code>. Times are stored in UTC and shown in local time (in Docker: <code>DISPLAY_TIMEZONE</code>, default Asia/Kolkata). Detail columns never contain PHI values, only types and counts.</p></section>
 
 <section id="guard"><h2>12. Guardrails</h2>
 <p><b>Status table:</b> <code>GET /api/v1/guardrails/status</code> → the 24 controls list (code), Enforced / Monitor-only state (<span class="tag t-file">project file</span> admin_settings.json), MCP pin check (<span class="tag t-file">project file</span> <code>.mcp.json</code> vs <code>mcp_pins.json</code>).</p>
@@ -214,7 +214,7 @@
 <tr><td>Enable / disable Claude or Ollama</td><td><code>PUT /api/v1/admin/providers/{name}</code></td><td>admin_settings.json → router skips it; hidden from others</td></tr>
 <tr><td>Mode lock / default</td><td><code>PUT /api/v1/admin/mode-policy</code></td><td>admin_settings.json</td></tr>
 <tr><td>Switch Postgres ↔ SQLite</td><td><code>PUT /api/v1/admin/database</code></td><td>admin_settings.json; next request uses the other DB</td></tr>
-<tr><td>Seed / wipe</td><td><code>POST /api/v1/admin/seed</code></td><td>Drops and recreates tables, loads <span class="tag t-file">project file</span> sample_claims.json; optionally archives <span class="tag t-log">log</span></td></tr>
+<tr><td>Seed / wipe</td><td><code>POST /api/v1/admin/seed</code></td><td>Optionally drops and recreates tables, loads <span class="tag t-file">project file</span> sample_claims.json + fhir_seed bundles (13 claims); optionally archives <span class="tag t-log">log</span></td></tr>
 <tr><td>Guardrail Enforce/Monitor (5–7 only)</td><td><code>PUT /api/v1/admin/guardrails/{n}</code></td><td>admin_settings.json</td></tr>
 <tr><td>Theme</td><td><code>PUT /api/v1/admin/theme</code></td><td>admin_settings.json → every user's UI</td></tr></table>
 <p>Every admin change is written to the <span class="tag t-log">log</span> (rule L4-ADMIN-CHANGE). The admin role has no access to claims, PHI or sign-off.</p></section>
@@ -230,7 +230,7 @@
 <tr><td>Submit claim</td><td>data/samples, + all of triage</td><td>claims + all of triage</td><td>✔</td><td>✔</td><td>✔</td></tr>
 <tr><td>Audit log</td><td>–</td><td>determinations (KPIs)</td><td>–</td><td>–</td><td>✔ (read)</td></tr>
 <tr><td>Guardrails</td><td>playground samples, .mcp.json, mcp_pins, admin_settings</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
-<tr><td>Admin</td><td>admin_settings, sample_claims</td><td>both backends</td><td>–</td><td>–</td><td>✔ (write)</td></tr>
+<tr><td>Admin</td><td>admin_settings, sample_claims, fhir_seed</td><td>both backends</td><td>–</td><td>–</td><td>✔ (write)</td></tr>
 </table></section>
 
 <section id="leaves"><h2>15. What leaves the laptop</h2>
@@ -241,7 +241,39 @@
 </table>
 <p>Ollama, ChromaDB, the embeddings, the rules engine, the database and the logs all stay on the laptop.</p></section>
 
-<section id="qa"><h2>16. Q&amp;A one-liners</h2>
+<section id="docker"><h2>16. Docker deployment: the same flows in containers</h2>
+<p>With <code>docker compose up -d --build</code> the app runs as three containers. Every flow above stays the same; only
+<i>where</i> each store lives changes. The normal <code>.venv</code> setup is untouched and keeps its own data.</p>
+<div class="flow">
+<div class="st"><b>Browser</b>http://127.0.0.1:8501</div><div class="ar">→</div>
+<div class="st"><b>ui container</b>Streamlit · calls <code>http://api:8000</code></div><div class="ar">→</div>
+<div class="st"><b>api container</b>FastAPI · 3 agents · guardrails · LLM router · ChromaDB (embedded)</div><div class="ar">→</div>
+<div class="st"><b>db container</b>PostgreSQL 17 <code>claims_mock</code></div>
+</div>
+<div class="flow">
+<div class="st"><b>api container</b>LLM router</div><div class="ar">→</div>
+<div class="st"><b>Claude</b><code>ANTHROPIC_BASE_URL</code> from your <code>.env</code> (UST proxy)</div><div class="ar">or</div>
+<div class="st"><b>Ollama on the host</b><code>http://host.docker.internal:11434</code></div><div class="ar">or</div>
+<div class="st"><b>Rules engine</b>inside the api container</div>
+</div>
+<table><tr><th>Store</th><th>Normal setup (.venv)</th><th>Docker</th><th>Survives restart?</th></tr>
+<tr><td><span class="tag t-file">project file</span> Code, policies, criteria, ReBAC tuples, tool policy, samples, FHIR bundles</td><td>project folder</td><td>copied into the image at <code>/app</code> (read-only use)</td><td>Rebuilt with <code>--build</code></td></tr>
+<tr><td><span class="tag t-file">project file</span> Config</td><td><code>.env</code> read by the app</td><td><code>.env</code> passed in as environment by compose (<code>APP_ENV_FILE=none</code>); <b>not</b> in the image. Compose overrides DATABASE_URL, OLLAMA_BASE_URL, API_BASE_URL and the state paths</td><td>Read at each start</td></tr>
+<tr><td><span class="tag t-db">database</span> claims, pii_vault, determinations, usage, agent_memory, virtual_keys</td><td>local PostgreSQL or <code>data/claims_mock.db</code></td><td><code>db</code> container, volume <code>authpilot_pgdata</code> (host port 5433). SQLite fallback: <code>/var/lib/authpilot/claims_mock.db</code></td><td>✅ yes (until <code>down -v</code>)</td></tr>
+<tr><td><span class="tag t-file">project file</span> Vector index</td><td><code>data/chroma/</code></td><td><code>/var/lib/authpilot/chroma</code> in volume <code>authpilot_state</code></td><td>✅ yes</td></tr>
+<tr><td><span class="tag t-file">project file</span> Vault key</td><td><code>data/.vault_key</code></td><td><code>/var/lib/authpilot/.vault_key</code> (volume <code>authpilot_state</code>; <code>/app/data/.vault_key</code> is a link to it)</td><td>✅ yes</td></tr>
+<tr><td><span class="tag t-file">project file</span> Admin settings</td><td><code>data/runtime/admin_settings.json</code></td><td><code>/var/lib/authpilot/runtime/admin_settings.json</code></td><td>✅ yes</td></tr>
+<tr><td><span class="tag t-log">log</span> Audit</td><td><code>logs/*.jsonl</code></td><td><code>/var/lib/authpilot/logs/*.jsonl</code></td><td>✅ yes</td></tr>
+<tr><td><span class="tag t-mem">in memory</span> Router state</td><td>API process</td><td>api container process</td><td>❌ reset on restart (as before)</td></tr>
+</table>
+<p><b>Start-up in Docker:</b> <code>db</code> becomes healthy (first start creates <code>readonly_user</code> from
+<code>docker/postgres-init.sql</code>) → <code>api</code> creates the tables, the de-identified <code>claims_summary</code> view and grants,
+loads the 13 seed claims if the database is empty and builds ChromaDB if empty → <code>ui</code> starts once the api reports healthy.
+<b>What leaves the machine</b> is unchanged (section 15): containers call only the hosts in the egress allowlist.
+Ports are bound to 127.0.0.1, and containers run as a non-root user. Containers run on UTC, so the ui container shows times in <code>DISPLAY_TIMEZONE</code> (default Asia/Kolkata).</p>
+<p>Commands, backup and troubleshooting: <code>docs/DOCKER.md</code>.</p></section>
+
+<section id="qa"><h2>17. Q&amp;A one-liners</h2>
 <ul>
 <li><b>Where does the AI get policy knowledge?</b> Only from excerpts retrieved from our own policy files, and it must cite them.</li>
 <li><b>Does it search the web?</b> No. There is no browsing or search tool, and outbound traffic is allow-listed.</li>

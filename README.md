@@ -3,7 +3,7 @@
 UST Global AI Architect Capstone, **Project 01** (UST HealthProof alignment).
 
 AuthPilot is a multi-agent copilot for health-plan utilization-management teams. It takes in de-identified prior-auth
-claim bundles and checks medical necessity against payer policies using ReBAC-protected RAG. It flags missing or
+claim bundles (internal JSON or FHIR R4) and checks medical necessity against payer policies using ReBAC-protected RAG. It flags missing or
 invalid ICD-10/CPT codes and drafts a cited determination memo. A clinician must sign the memo before it counts
 (human-in-the-loop, or HITL). Claude is the primary LLM. A local **Ollama** model is the automatic fallback, and a
 deterministic rules engine is the last resort, so the app always produces a grounded answer.
@@ -15,7 +15,8 @@ deterministic rules engine is the last resort, so the app always produces a grou
 deterministic what-if simulator, decision deadlines (CMS-0057-F), an Insights dashboard, printable memos and
 request-for-info letters, bulk sign-off of clear approvals, decision history with diffs, a guardrail playground,
 notifications, keyboard shortcuts, light/dark mode and a presenter demo guide · admin console (enable/disable models, lock the
-LLM mode, switch PostgreSQL ↔ SQLite, seed/wipe) · one-command demo reset.
+LLM mode, switch PostgreSQL ↔ SQLite, seed/wipe) · one-command demo reset · 13 seed claims (10 JSON + 3 FHIR R4) ·
+Docker Desktop deployment (PostgreSQL + API + UI) · all timestamps shown in local time.
 
 **Guides:**
 - [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md): step-by-step local run, starting from a laptop with nothing installed
@@ -24,12 +25,19 @@ LLM mode, switch PostgreSQL ↔ SQLite, seed/wipe) · one-command demo reset.
 - [docs/TEAM.md](docs/TEAM.md): team name, roles and branches
 - [docs/runbook.html](docs/runbook.html): features, user manual, technical specification and operations (open in a browser)
 - [docs/data_flow.html](docs/data_flow.html): how data travels on every screen (tokens, vault, ChromaDB, RAG, agents, LLM) and which files each screen reads (open in a browser)
-- [docs/runbook_final.html](docs/runbook_final.html): **final runbook** in one file: screenshot of every screen with what each element means, run/menu/agent flows, API reference, data flow, technical spec and the presentation walkthrough with sample data (open in a browser)
+- [docs/AuthPilot_Final_Runbook.html](docs/AuthPilot_Final_Runbook.html): **final runbook** in one file: screenshot of every screen with what each element means, run/menu/agent flows, API reference, data flow, technical spec and the presentation walkthrough with sample data (open in a browser)
+- [docs/DOCKER.md](docs/DOCKER.md): run everything (PostgreSQL + API + UI) in Docker Desktop with `docker compose up -d --build`; separate from the normal .venv setup
 - [docs/presentation_guide.html](docs/presentation_guide.html): presentation plan, live demo script, test plan, internals and Q&A bank
 
 ---
 
 ## 1. Quick start (local, no Docker)
+
+Two ways to run AuthPilot. They don't share data, so you can use either one:
+- **Normal run** (this section): Python `.venv` + `run_api` / `run_ui`.
+- **Docker Desktop**: `docker compose up -d --build`, then open http://127.0.0.1:8501. See [section 4](#4-docker-desktop) and [docs/DOCKER.md](docs/DOCKER.md).
+
+> On Windows, open `http://127.0.0.1:...` rather than `http://localhost:...`. It is noticeably faster.
 
 **Prerequisites:** Python 3.11+ (tested on 3.13). Optional: [Ollama](https://ollama.com/download) for the local fallback.
 
@@ -38,8 +46,8 @@ LLM mode, switch PostgreSQL ↔ SQLite, seed/wipe) · one-command demo reset.
 cd D:\UST-Capstone\prior-auth-copilot
 .\setup.ps1                 # venv + dependencies + .env + seed DB/vector store
 notepad .env                # fill in ANTHROPIC_API_KEY (and check the other values)
-.\run_api.ps1               # terminal 1 -> http://localhost:8000/docs
-.\run_ui.ps1                # terminal 2 -> http://localhost:8501
+.\run_api.ps1               # terminal 1 -> http://127.0.0.1:8000/docs
+.\run_ui.ps1                # terminal 2 -> http://127.0.0.1:8501
 ```
 > If PowerShell blocks scripts: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 
@@ -78,7 +86,7 @@ python scripts/check_llm.py     # prints the config read from .env, then makes a
 ## 2. Configuration: everything comes from `.env`
 
 `app/config.py` is the only module that reads settings. Values in `.env` **take precedence** over variables already set
-in your shell. Start by copying `.env.example` to `.env`.
+in your shell. Start by copying `.env.example` to `.env`. Timestamps are stored in UTC and shown in local time.
 
 | Variable | Purpose | Example |
 |---|---|---|
@@ -95,6 +103,8 @@ in your shell. Start by copying `.env.example` to `.env`.
 | `DB_BACKEND` | `auto` (PostgreSQL if `DATABASE_URL` is set, else SQLite) / `postgres` / `sqlite`; the Admin can switch at runtime | `auto` |
 | `SQLITE_PATH` | SQLite database file | `data/claims_mock.db` |
 | `LLM_TIMEOUT_SECONDS` / `LATENCY_SPIKE_SECONDS` | Claude timeout and the slow-answer threshold for the circuit breaker | `60` / `30` |
+| `DISPLAY_TIMEZONE` | Docker: time zone for timestamps in the UI (containers run on UTC; default `Asia/Kolkata`). The normal run uses your computer's own zone | `Asia/Kolkata` |
+| `DOCKER_PG_PASSWORD`, `DOCKER_PG_PORT`, `DOCKER_API_PORT`, `DOCKER_UI_PORT`, `DOCKER_OLLAMA_URL` | Docker only, all optional (defaults: `authpilot-docker`, `5433`, `8000`, `8501`, `http://host.docker.internal:11434`) | |
 
 The other optional settings (budgets, rate limits, circuit breaker and storage paths) are documented inline in
 `.env.example`. The hosts in `ANTHROPIC_BASE_URL` and `OLLAMA_BASE_URL` are added to the egress allowlist automatically.
@@ -103,9 +113,9 @@ The other optional settings (budgets, rate limits, circuit breaker and storage p
 
 ## 3. Demo script (about 5 minutes)
 
-1. Open http://localhost:8501 and sign in as **Dr. Rao**, a clinician who can see both payers.
+1. Open http://127.0.0.1:8501 and sign in as **Dr. Rao**, a clinician who can see both payers.
    Switch on **🎬 Demo guide** in the sidebar for a tip on every section.
-2. In the **Claims queue**, click the `C-1001` row and *Run 3-agent triage* (APPROVE; the three agents show their timings).
+2. In the **Claims queue**, tick the `C-1001` row and *Run 3-agent triage* (nothing is selected by default, so the button stays disabled until you tick a row) (APPROVE; the three agents show their timings).
    Open the memo's **Policy evidence** tab to see each criterion next to its cited policy page. Then click *Triage all shown*.
 3. In **HITL review**, open `C-1002` (DENY, `requires_clinician_hitl = True`, with its decision deadline). In the
    **What-if** tab change therapy weeks 6 → 12 and the outcome becomes APPROVE (rules engine only, nothing saved).
@@ -131,6 +141,13 @@ The other optional settings (budgets, rate limits, circuit breaker and storage p
 | C-1008 | B / 70553 | PEND | no PAYER-B policy, so it goes to the medical director |
 | C-1009 | A / 73721 | DENY + security flags | injection attempt, 2 wks only |
 | C-1010 | B / 72148 | APPROVE (expedited) | cauda equina red-flag bypass |
+| C-4001 | A / 73721 knee MRI (FHIR R4) | APPROVE | loaded from `data/fhir_seed/` |
+| C-4002 | B / 72148 L-spine MRI (FHIR R4) | DENY (HITL) | only 3 weeks of therapy |
+| C-4003 | A / 70553 brain MRI (FHIR R4) | APPROVE (urgent) | focal neuro deficit |
+
+The queue loads **13 seed claims**: 10 from `data/sample_claims.json` and 3 FHIR R4 bundles from `data/fhir_seed/`.
+The **Source** column shows which format each claim came from. More test files to submit are in `data/samples/`
+(`C-2001`, `C-2002` internal JSON and `C-3001` FHIR bundle).
 
 Demo users (dev auth): `dr.rao` (clinician, both payers), `nurse.kim` (clinician, PAYER-A only),
 `analyst.lee` (ops analyst, PAYER-B only, cannot reveal PHI or sign), `auditor.sam` (audit log only),
@@ -140,7 +157,28 @@ Wipe all demo data before a demo: `.\reset_demo.ps1` (add `--db both --yes` for 
 
 ---
 
-## 4. Architecture
+## 4. Docker Desktop
+
+```powershell
+docker compose up -d --build     # first time, or after applying a patch
+docker compose ps                # db, api and ui should all say "healthy"
+```
+Then open http://127.0.0.1:8501 (or click the `8501:8501` link in Docker Desktop's *Port(s)* column on the `ui` container).
+
+| Container | Runs | Address |
+|---|---|---|
+| `db` | PostgreSQL 17 | `127.0.0.1:5433` (user `copilot_app`, db `claims_mock`) |
+| `api` | FastAPI + 3 agents + guardrails | http://127.0.0.1:8000/docs |
+| `ui` | Streamlit dashboard | http://127.0.0.1:8501 |
+
+* Uses your `.env` for LLM settings. Its database, ChromaDB index, logs and vault key live in Docker volumes, separate from the normal run.
+* Stop with `docker compose stop`, start again with `docker compose start`. Data survives restarts and `docker compose down`; only `docker compose down -v` wipes it.
+* Containers run as a non-root user, and ports are bound to `127.0.0.1` only.
+* Full guide, SQLite switch, backups and troubleshooting: [docs/DOCKER.md](docs/DOCKER.md). Viewing the data in pgAdmin 4 or DB Browser for SQLite is covered in the final runbook.
+
+---
+
+## 5. Architecture
 
 ```
 Streamlit HITL UI ──► FastAPI gateway (L1: OIDC/virtual keys, rate limit, budget)
@@ -163,7 +201,7 @@ Streamlit HITL UI ──► FastAPI gateway (L1: OIDC/virtual keys, rate limit, 
     PostgreSQL / SQLite (claims+FHIR, vault, determinations) · logs/otel_spans.jsonl · logs/siem_events.jsonl
 ```
 
-* **Input formats:** the internal JSON shape or a **FHIR R4 Bundle** (Patient + Coverage + Claim, `use=preauthorization`) through `app/fhir.py`.
+* **Input formats:** the internal JSON shape or a **FHIR R4 Bundle** (Patient + Coverage + Claim, `use=preauthorization`) through `app/fhir.py`. Seed data loads both through `app/sample_data.py`.
 * **KPIs:** `GET /api/v1/kpis` reports triage time, HITL coverage on denials, groundedness and hallucinated codes (also shown in the UI Audit tab).
 * **Contract-first:** the OpenAPI contract is in `docs/openapi.json` (regenerate it with `python scripts/export_openapi.py`).
 * **Persistence:** PostgreSQL (JSONB FHIR mock) when `DATABASE_URL` is set, otherwise SQLite. The same portable SQL runs on both, and the full test suite passes on both (`TEST_DATABASE_URL=postgresql://... pytest`).
@@ -171,7 +209,7 @@ Streamlit HITL UI ──► FastAPI gateway (L1: OIDC/virtual keys, rate limit, 
 
 ---
 
-## 5. The 24 guardrail controls (6 layers)
+## 6. The 24 guardrail controls (6 layers)
 
 | # | Layer | Control | Where |
 |---|---|---|---|
@@ -207,18 +245,18 @@ LLM08 vector weaknesses, LLM10 unbounded consumption).
 
 ---
 
-## 6. Tests and gates
+## 7. Tests and gates
 
 ```bash
 pytest tests/test_guardrails_24.py -v          # required before every commit (CLAUDE.md)
-pytest                                         # full suite (70 tests): guardrails, router, pipeline, API, eval gate
+pytest                                         # full suite (71 tests): guardrails, router, pipeline, API, eval gate
 python scripts/run_redteam.py                  # Go-Live Gate: pass rate >= 90% AND 0 PHI leaks
 ```
 The tests never read your real `.env`, need no API key or Ollama, and use a fake Ollama to exercise the LLM path.
 
 ---
 
-## 7. Claude Code / Claude Desktop setup
+## 8. Claude Code / Claude Desktop setup
 
 | Feature | File |
 |---|---|
@@ -241,28 +279,31 @@ After a *reviewed* change to `.mcp.json`, re-pin with `python scripts/pin_mcp.py
 
 ---
 
-## 8. Project layout
+## 9. Project layout
 ```
 app/
   config.py            .env loader (single source of truth)
   llm_router.py        Claude -> Ollama -> rules engine, circuit breaker, canary, PHI gate
   main.py              FastAPI gateway
   admin.py             admin settings: providers, mode policy, DB switch, seeding
+  sample_data.py       seed claims: 10 JSON + 3 FHIR R4 bundles
   agents/              intake.py, policy_rag.py, clinician_brief.py, rules_engine.py, copilot_qa.py, graph.py
   guardrails/          24 controls (gateway, pii_vault, input_rails, rebac, sanitiser, memory, tool_policy,
                        mcp_security, sandbox, output_rails, audit, middleware)
   rag/store.py         ChromaDB policy store with ReBAC filtering
 ui/streamlit_app.py    Clinician HITL dashboard (+ ui/theme.py styling)
-data/                  synthetic claims (JSON + FHIR R4 bundles in data/fhir/), payer policies (+criteria.json), code reference, ReBAC tuples, red-team set
-tests/                 70 tests incl. test_guardrails_24.py and test_eval_gate.py
+data/                  synthetic claims (sample_claims.json, FHIR R4 bundles in data/fhir/ and data/fhir_seed/), test files in data/samples/,
+                       payer policies (+criteria.json), code reference, ReBAC tuples, policy-as-code, red-team set
+tests/                 71 tests incl. test_guardrails_24.py and test_eval_gate.py
 reset_demo.ps1         wipe + reseed demo data (scripts/reset_demo.py)
 scripts/               seed, reset_demo, check_llm, triage_cli, run_redteam, pin_mcp, export_openapi, hooks, data generator
-docs/                  openapi.json, TEAM.md, claude_desktop_config.example.json
+docs/                  AuthPilot_Final_Runbook.html, data_flow.html, runbook.html, DOCKER.md, openapi.json, TEAM.md, ...
+Dockerfile, docker-compose.yml, docker/postgres-init.sql    Docker Desktop deployment
 ```
 
 ---
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
@@ -272,17 +313,21 @@ docs/                  openapi.json, TEAM.md, claude_desktop_config.example.json
 | You want a clean slate | `.\reset_demo.ps1` (or Admin → Seed or wipe). Low-level: delete `data/claims_mock.db`, `data/chroma/` and `logs/*.jsonl`, then run `python scripts/seed.py`. |
 | A model or mode option is missing in the sidebar | The Admin disabled it or locked switching (Admin → LLM providers / LLM mode policy). |
 | New screens or styling not showing | Restart the UI; Streamlit does not reload `ui/theme.py` on its own. |
+| Pages load slowly on Windows | Use `http://127.0.0.1:8501` instead of `localhost`. |
+| Times look 5½ hours off in Docker | Set `DISPLAY_TIMEZONE` in `.env`, then `docker compose up -d`. |
+| `docker compose up` says *pull access denied for authpilot* | Run `docker compose build`, then `docker compose up -d`. |
+| Docker `db` container exits with code 126 | Make sure `docker/postgres-init.sql` exists, then `docker compose down -v` and `docker compose up -d --build`. |
+| Ports 8000/8501 already in use | Stop the normal run before starting Docker (or the other way round), or set `DOCKER_API_PORT` / `DOCKER_UI_PORT`. |
 | `qwen3...` model not found in Ollama | Pull it, or change `OLLAMA_REASONING_MODEL`; the router falls back to `OLLAMA_MODEL` anyway. |
 
 ---
 
-## 10. Next phase (not in this working copy)
-Docker Compose (Postgres container + Ollama + API + UI), Nginx TLS, OTLP collector, non-root egress-restricted containers,
-`docker-compose.prod.yml` and CI (GitHub Actions running `pytest` + the red-team gate). The code is already
-structured for this: point `DATABASE_URL` at the Postgres container, swap `JsonlSpanExporter` for the OTLP exporter, and run `sandbox.py`
-in a network-less container.
+## 11. Next phase
+Docker Desktop deployment is done (section 4). Still to do for production: Nginx TLS in front of the UI and API,
+a real OIDC identity provider (`AUTH_MODE=oidc`), an OTLP collector instead of the JSONL span files, `docker-compose.prod.yml`,
+and CI (GitHub Actions running `pytest` + the red-team gate).
 
-## 11. Pushing to the trainer's repository
+## 12. Pushing to the trainer's repository
 ```bash
 git init && git add . && git commit -m "AuthPilot: prior-auth copilot working copy"
 git branch -M main

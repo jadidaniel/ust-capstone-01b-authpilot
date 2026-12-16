@@ -24,6 +24,7 @@ __VARS__
 .block-container { padding-top: 4.6rem; padding-bottom: 3rem; max-width: 1400px; }
 [data-testid="stSidebar"] { background: linear-gradient(180deg, var(--ap-dark) 0%, var(--ap-dark2) 100%); }
 [data-testid="stSidebar"] * { color: #e8f1f4; }
+[data-testid="stSidebar"] h2 { font-size: 1.42rem; }  /* AuthPilot brand: 20px + 2pt */
 [data-testid="stSidebar"] code { background: rgba(255,255,255,.12); color: #ffffff; }
 [data-testid="stSidebar"] .stButton button { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); }
 [data-testid="stSidebar"] .stButton button[kind="primary"] { background: var(--ap-accent); border-color: var(--ap-accent); }
@@ -187,13 +188,13 @@ def hero(title: str, subtitle: str, pills: list[str] | None = None) -> None:
                 f'<div class="ap-pills">{pills_html}</div></div>', unsafe_allow_html=True)
 
 
-def rec_banner(rec: str, subtitle: str) -> None:
+def rec_banner(rec: str, subtitle: str, title: str = "Draft recommendation") -> None:
     fg, bg, icon, label = PALETTE.get(rec, ("#5b6475", "#eef1f5", "•", rec))
     if is_dark():
         fg = DARK_FG.get(fg, fg)
     st.markdown(f'<div class="ap-banner" style="background:{_soft(fg, bg)};border-color:{fg}55">'
                 f'<div class="ap-icon">{icon}</div><div><div class="ap-title" style="color:{fg}">'
-                f'Draft recommendation: {escape(label)}</div><div class="ap-sub">{escape(subtitle)}</div></div></div>',
+                f'{escape(title)}: {escape(label)}</div><div class="ap-sub">{escape(subtitle)}</div></div></div>',
                 unsafe_allow_html=True)
 
 

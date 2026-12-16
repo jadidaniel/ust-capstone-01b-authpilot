@@ -8,7 +8,7 @@ import json
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -372,9 +372,11 @@ def guardrail_playground(body: PlaygroundRequest, p: gateway.Principal = Depends
         mode = admin.guardrail_mode(ctl)
         hits.append({**v, "mode": mode,
                      "would_block": mode == "enforce" and get_settings().enable_security_guardrails})
+    # the copy shown as "what would be passed on" goes through every cleaning stage in order:
+    # identifiers redacted (4/18) -> untrusted links/images removed (19) -> hidden instructions stripped (10)
     redacted, dlp = output_rails.dlp_redact(body.text)
-    _, links = output_rails.strip_exfil(redacted)
-    _, removed = sanitiser.sanitise(redacted)
+    redacted, links = output_rails.strip_exfil(redacted)
+    redacted, removed = sanitiser.sanitise(redacted)
     stages = [
         {"control": "5-8", "name": "Input rails (injection, topic, moderation, HIPAA rule pack)",
          "result": "block" if any(h["would_block"] for h in hits) else ("monitor" if hits else "pass"),
@@ -629,7 +631,7 @@ def admin_seed(body: SeedRequest, p: gateway.Principal = Depends(current_princip
 
 
 @app.get("/api/v1/audit/events", tags=["ops"])
-def audit_events(limit: int = 100, p: gateway.Principal = Depends(current_principal)) -> list[dict[str, Any]]:
+def audit_events(limit: int = Query(100, ge=1, le=2000), p: gateway.Principal = Depends(current_principal)) -> list[dict[str, Any]]:
     _require(p, "audit.read")
     if not rebac.can_read_audit(p.sub):
         raise HTTPException(403, "Not an audit reader")

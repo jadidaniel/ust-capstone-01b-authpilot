@@ -30,7 +30,8 @@ from ui import theme  # noqa: E402
 API = loopback_ipv4(os.getenv("API_BASE_URL") or get_settings().api_base_url).rstrip("/")
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
-st.set_page_config(page_title="AuthPilot · Prior-Auth Copilot", page_icon="🩺", layout="wide")
+st.set_page_config(page_title="AuthPilot · Prior-Auth Copilot", page_icon="🩺", layout="wide",
+                   initial_sidebar_state=360)  # sidebar starts 360 px wide (Streamlit default 300); still resizable
 PROVIDER_LABELS = {"claude": "Claude", "ollama_fallback": "Ollama", "rules_engine": "Rules engine",
                    "retrieval_only": "Retrieval only", "guardrails": "Guardrails"}
 ROLE_LABELS = {"clinician": "Clinician", "ops_analyst": "Ops analyst", "auditor": "Auditor", "admin": "Admin"}
@@ -105,6 +106,16 @@ SLA_HOURS = {"urgent": 72, "expedited": 72, "routine": 168, "standard": 168}
 REC_LABEL = {"APPROVE": "✅ Approve", "DENY": "⛔ Deny", "PEND_FOR_INFO": "⏳ Pend"}
 STATUS_LABEL = {"PENDING_HITL": "🩺 Needs sign-off", "PENDING_REVIEW": "👀 Review", "FINALIZED": "✔️ Signed",
                 "SUPERSEDED": "🗂️ Superseded"}
+
+
+def final_label(d: dict) -> str:
+    """The clinician's signed decision, marked when it differs from the AI draft."""
+    if not d or not d.get("decision"):
+        return "—"
+    label = REC_LABEL.get(d["decision"], d["decision"])
+    return f"{label} (override)" if d["decision"] != d.get("recommendation") else label
+
+
 STAGES = [("intake", "IntakeValidatorAgent", "validate, de-identify, check codes"),
           ("policy_rag", "PolicyRAGAgent", "ReBAC-filtered policy retrieval"),
           ("clinician_brief", "ClinicianBriefAgent", "LLM draft + rules-engine cross-check")]
@@ -262,8 +273,21 @@ def _keep_page() -> None:
     st.session_state._last_page = st.session_state.page
 
 
+def _display_tz():
+    """DISPLAY_TIMEZONE (e.g. Asia/Kolkata) wins; otherwise this computer's zone. Docker containers run on UTC,
+    so docker-compose.yml sets DISPLAY_TIMEZONE for the ui container."""
+    name = (os.getenv("DISPLAY_TIMEZONE") or "").strip()
+    if name:
+        try:
+            from zoneinfo import ZoneInfo
+            return ZoneInfo(name)
+        except Exception:  # unknown zone name: fall back to the system zone
+            return None
+    return None
+
+
 def local_ts(value: str | None, seconds: bool = False) -> str:
-    """Show a stored UTC timestamp in this computer's local time zone (storage and logs stay UTC)."""
+    """Show a stored UTC timestamp in the display time zone (storage and logs stay UTC)."""
     if not value:
         return ""
     try:
@@ -272,11 +296,11 @@ def local_ts(value: str | None, seconds: bool = False) -> str:
         return str(value)
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone().strftime("%Y-%m-%d %H:%M:%S" if seconds else "%Y-%m-%d %H:%M")
+    return dt.astimezone(_display_tz()).strftime("%Y-%m-%d %H:%M:%S" if seconds else "%Y-%m-%d %H:%M")
 
 
 def local_tz_label() -> str:
-    off = datetime.now().astimezone().strftime("%z")  # e.g. +0530
+    off = datetime.now().astimezone(_display_tz()).strftime("%z")  # e.g. +0530
     return f"UTC{off[:3]}:{off[3:]}" if off else "local"
 
 
@@ -786,6 +810,7 @@ def page_queue() -> None:
                      "CPT": ", ".join(c["procedure_codes"]), "ICD-10": ", ".join(c["diagnosis_codes"]) or "—",
                      "Patient token": c["patient_token"], "Draft": REC_LABEL.get(d.get("recommendation"), "—"),
                      "Status": STATUS_LABEL.get(d.get("status"), "Not triaged"),
+                     "Final decision": final_label(d),
                      "Deadline": sla_label(sla_hours_left(d)) if d else "—"})
     tile_filters = {
         "all": ("Visible claims", lambda r: True),
@@ -997,7 +1022,8 @@ def page_review() -> None:
     rec_icon = {"APPROVE": "✅", "DENY": "⛔", "PEND_FOR_INFO": "⏳"}
     options = {f"{rec_icon.get(d['recommendation'], '•')} {d['claim_id']} · {d['recommendation']} · "
                f"{local_ts(d['created_at'])} · {d['id']}"
-               + (f" · {sla_label(sla_hours_left(d))}" if d["status"] != "FINALIZED" else ""): d["id"]
+               + (f" · {sla_label(sla_hours_left(d))}" if d["status"] != "FINALIZED"
+                  else f" · signed {final_label(d)}"): d["id"]
                for d in sorted(dets, key=lambda d: sla_hours_left(d) if sla_hours_left(d) is not None else 1e9)}
     c_pick, c_reveal = st.columns([3, 1])
     pick = c_pick.selectbox("Determination", list(options))
@@ -1011,6 +1037,13 @@ def page_review() -> None:
     if det.get("phi_revealed"):
         st.info("PHI revealed for this session (event written to the audit log).")
         st.json(det.get("patient", {}))
+    if det["status"] == "FINALIZED" and det.get("decision"):
+        override = det["decision"] != det["recommendation"]
+        theme.rec_banner(det["decision"],
+                         f"Signed by {det['decided_by']} · {local_ts(det['decided_at'])} {local_tz_label()}"
+                         + (f" · overrides the AI draft ({REC_LABEL.get(det['recommendation'], det['recommendation'])})"
+                            if override else " · matches the AI draft"),
+                         title="Final decision (clinician)")
     render_memo(det["memo"], det["id"])
     render_history(det["claim_id"], all_dets, det["id"])
     if det["status"] == "SUPERSEDED":
@@ -1244,15 +1277,33 @@ def page_audit() -> None:
         c3.metric("Denials with HITL", f"{k['denials_with_hitl_pct']}%")
         c4.metric("Hallucinated codes", k["hallucinated_codes"])
         st.caption(f"Avg groundedness {k['avg_groundedness']} · drafted by {k['drafted_by']} · finalised {k['finalized']}")
-    events, err = api("GET", "/api/v1/audit/events", params={"limit": 200})
+    c_n, c_lvl, c_who, c_q = st.columns([1, 1.4, 1.4, 2])
+    limit = c_n.selectbox("Latest events", [100, 200, 500, 1000, 2000], index=1, key="audit_limit")
+    events, err = api("GET", "/api/v1/audit/events", params={"limit": limit})
     if err:
         st.warning(err)
         return
-    st.caption("Sigma-style SIEM events (logs/siem_events.jsonl). OTel spans are in logs/otel_spans.jsonl.")
-    st.dataframe([{f"time ({local_tz_label()})": local_ts(e["timestamp"], True), "rule": e["detection"]["rule_id"], "layer": e["detection"]["layer"],
-                   "control": e["detection"]["control"], "level": e["level"], "action": e["action"],
-                   "principal": e["principal"], "details": json.dumps(e["details"])[:160]} for e in events],
-                 width="stretch", hide_index=True)
+    levels = c_lvl.multiselect("Level", sorted({e["level"] for e in events}), placeholder="All levels", key="audit_lvl")
+    people = c_who.multiselect("Principal", sorted({str(e["principal"]) for e in events}), placeholder="Everyone",
+                               key="audit_who")
+    q = c_q.text_input("Search rule, action or details", key="audit_q").strip().lower()
+    rows = [{f"time ({local_tz_label()})": local_ts(e["timestamp"], True), "rule": e["detection"]["rule_id"],
+             "layer": e["detection"]["layer"], "control": e["detection"]["control"], "level": e["level"],
+             "action": e["action"], "principal": e["principal"], "details": json.dumps(e["details"])[:160]}
+            for e in events
+            if (not levels or e["level"] in levels) and (not people or str(e["principal"]) in people)
+            and (not q or q in f"{e['detection']['rule_id']} {e['action']} {json.dumps(e['details'])}".lower())]
+    st.caption(f"Showing {len(rows)} of the latest {len(events)} Sigma-style SIEM events, newest first "
+               "(logs/siem_events.jsonl; OTel spans are in logs/otel_spans.jsonl). Scroll inside the table for more rows.")
+    st.dataframe(rows, width="stretch", hide_index=True, height=min(38 + 35 * max(len(rows), 1), 720),
+                 row_height=_row_h())
+    if rows:
+        buf = io.StringIO()
+        writer = csv.DictWriter(buf, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+        st.download_button("⬇️ Export shown events (CSV)", buf.getvalue().encode("utf-8-sig"),
+                           file_name="audit_events.csv", mime="text/csv")
 
 
 # ------------------------------------------------------------------ Guardrails
@@ -1328,8 +1379,10 @@ def render_playground() -> None:
                         f"{html.escape(stage['name'])}"
                         + (f"<br><span class='ap-muted'>{html.escape('; '.join(map(str, stage['details'])))}</span>"
                            if stage["details"] else ""), unsafe_allow_html=True)
-        with st.expander("What would be passed on (redacted copy)"):
-            st.text(res["redacted_text"])
+        with st.expander("What would be passed on (cleaned copy)", expanded=True):
+            if not res["allowed"]:
+                st.caption("Blocked, so nothing is passed on. This is what is left after cleaning, for reference.")
+            st.text(res["redacted_text"] or "(nothing left after cleaning)")
 
 
 # ------------------------------------------------------------------ Admin panel
