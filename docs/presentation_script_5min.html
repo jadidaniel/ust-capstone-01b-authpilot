@@ -149,7 +149,7 @@ dl.gl dd{color:var(--ink)}
 <h2>4. Techniques used</h2><span class="time">3:15 – 4:00</span>
 <div class="show"><b>Show:</b> 🔒 Guardrails screen with the 24 controls.</div>
 <div class="say">
-<p>"Patient identity never reaches the model. Intake swaps names, SSNs and MRNs for tokens, and the real values are stored encrypted in a <code>pii_vault</code> table in the same database. The encryption key is kept outside the database, so a stolen database alone is useless."</p>
+<p>"Patient identity never reaches the model. Intake swaps names, SSNs and MRNs for tokens, so prompts, memos, determinations and logs only ever carry tokens. The real values are kept encrypted in a <code>pii_vault</code> table, with the key stored outside the database. The <code>claims</code> table plays the payer's own source system and keeps the original synthetic claim, which is why only clinicians with access can open it, and the read-only MCP user sees a de-identified view only."</p>
 <p>"Under the hood: the three agents are a <b>LangGraph</b> state graph built on <b>FastAPI</b>. Policies are searched with <b>RAG</b> over a <b>ChromaDB</b> vector store, and every search is filtered by <b>ReBAC</b>, so you only retrieve what you're allowed to see."</p>
 <p>"An <b>LLM router</b> tries Claude, falls back to Ollama, then to a deterministic rules engine, with a circuit breaker for outages."</p>
 <p>"Security is 24 guardrails in 6 layers: gateway, input, data, agent, sandbox and output. That includes a PII vault, injection detection, policy-as-code, output DLP and a groundedness check that rejects invented codes. A red-team suite must pass before go-live."</p>
