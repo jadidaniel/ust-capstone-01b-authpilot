@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuthPilot Runbook: Features, User Manual and Technical Specification</title>
+<style>
+  :root{--ink:#1d2433;--muted:#5b6475;--line:#dfe3ea;--bg:#f7f8fa;--card:#fff;--accent:#0f6e7a;--accent-soft:#e3f1f3;--warn:#9a5b00;--warn-soft:#fff4e0;--ok:#1f7a3a;--ok-soft:#e5f4ea;--bad:#a12d2d;--bad-soft:#fbe9e9}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:#12303a;color:#fff;padding:32px 40px}
+  header h1{margin:0 0 6px;font-size:28px}
+  header p{margin:0;color:#c9dde2;max-width:900px}
+  .wrap{display:flex;max-width:1280px;margin:0 auto}
+  nav{position:sticky;top:0;align-self:flex-start;width:250px;padding:24px 16px 24px 24px;max-height:100vh;overflow:auto;font-size:14px}
+  nav a{display:block;color:var(--muted);text-decoration:none;padding:3px 0}
+  nav a:hover{color:var(--accent)}
+  nav b{display:block;margin:12px 0 4px;color:var(--ink);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+  main{flex:1;min-width:0;padding:24px 40px 80px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 28px;margin-bottom:22px}
+  h2{margin:0 0 12px;font-size:22px;color:#12303a}
+  h3{margin:20px 0 8px;font-size:17px}
+  table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{background:#eef1f5}
+  code{font-family:Consolas,"Cascadia Mono",monospace;font-size:13px;background:#eef1f5;padding:1px 5px;border-radius:4px}
+  pre{background:#14202b;color:#e3eaf2;padding:14px 16px;border-radius:8px;overflow:auto;font-size:13px;line-height:1.5}
+  pre code{background:none;padding:0;color:inherit}
+  .note{border-left:4px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:6px;margin:12px 0}
+  .warn{border-left:4px solid var(--warn);background:var(--warn-soft);padding:10px 14px;border-radius:6px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  .tile{border:1px solid var(--line);border-radius:8px;padding:14px;background:#fbfcfd}
+  .tile h4{margin:0 0 6px;font-size:15px;color:var(--accent)}
+  .tile p{margin:0;font-size:14px;color:var(--muted)}
+  .pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}
+  .p-ok{background:var(--ok-soft);color:var(--ok)} .p-bad{background:var(--bad-soft);color:var(--bad)} .p-warn{background:var(--warn-soft);color:var(--warn)}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+  .flow span{background:var(--accent-soft);border:1px solid #b9dde2;border-radius:6px;padding:6px 10px;font-size:13px;font-weight:600}
+  .flow i{color:var(--muted);font-style:normal}
+  ol li,ul li{margin:3px 0}
+  @media (max-width:900px){nav{display:none}main{padding:16px}}
+  @media print{nav{display:none}body{background:#fff}section{break-inside:avoid;border:none}header{background:#fff;color:#000}header p{color:#333}}
+</style>
+</head>
+<body>
+<header>
+  <h1>AuthPilot Runbook</h1>
+  <p>Healthcare Claims &amp; Prior-Authorization Triage Copilot (UST Capstone Project 01, UST HealthProof alignment).
+     This runbook covers the features, the user manual, operations and the technical specification. All patients,
+     identifiers and policies in this project are 100% synthetic.</p>
+</header>
+<div class="wrap">
+<nav>
+  <b>Overview</b>
+  <a href="#summary">1. Summary</a>
+  <a href="#features">2. Features</a>
+  <b>User manual</b>
+  <a href="#install">3. Install &amp; first run</a>
+  <a href="#daily">4. Daily start / stop</a>
+  <a href="#users">5. Users &amp; permissions</a>
+  <a href="#ui">6. Using the dashboard</a>
+  <a href="#howto">6a. How it works: common questions</a>
+  <a href="#api">7. Using the API</a>
+  <a href="#cli">8. CLI &amp; Claude Code</a>
+  <b>Technical spec</b>
+  <a href="#arch">9. Architecture</a>
+  <a href="#stack">10. Technology stack</a>
+  <a href="#config">11. Configuration (.env)</a>
+  <a href="#data">12. Data model</a>
+  <a href="#guardrails">13. The 24 guardrails</a>
+  <a href="#compliance">14. Compliance mapping</a>
+  <a href="#kpis">15. KPIs &amp; quality gates</a>
+  <b>Operations</b>
+  <a href="#ops">16. Operational procedures</a>
+  <a href="#trouble">17. Troubleshooting</a>
+  <a href="#layout">18. Repository layout</a>
+</nav>
+<main>
+
+<section id="summary">
+  <h2>1. Summary</h2>
+  <p><b>Problem.</b> Utilization-management (UM) teams at health plans spend a lot of time on each prior-authorization
+  request: they check the codes, find the right payer medical policy, compare the clinical notes with each criterion and
+  write a determination. The work is slow, inconsistent, and handles sensitive patient data (PHI).</p>
+  <p><b>Solution.</b> AuthPilot is a multi-agent copilot. It takes in a claim (internal JSON or a FHIR R4 Bundle), removes
+  PHI into an encrypted vault, validates ICD-10/CPT codes, retrieves the relevant payer policy clauses with
+  permission-aware RAG, and drafts a cited determination memo. <b>A clinician must sign every memo</b>; denials can
+  never be automated. Claude is the primary LLM, a local Ollama model is the automatic fallback, and a deterministic
+  rules engine is the last resort, so the app always produces a grounded answer.</p>
+  <div class="flow"><span>Claim / FHIR bundle</span><i>→</i><span>IntakeValidatorAgent</span><i>→</i><span>PolicyRAGAgent</span><i>→</i><span>ClinicianBriefAgent</span><i>→</i><span>Clinician HITL sign-off</span></div>
+  <table>
+    <tr><th>Item</th><th>Value</th></tr>
+    <tr><td>Team</td><td>AuthPilot (see <code>docs/TEAM.md</code>)</td></tr>
+    <tr><td>Primary LLM</td><td>Claude, via <code>ANTHROPIC_*</code> in <code>.env</code></td></tr>
+    <tr><td>Fallback LLM</td><td>Ollama (<code>OLLAMA_FAST_MODEL</code> for extraction/Q&amp;A, <code>OLLAMA_REASONING_MODEL</code> for memos)</td></tr>
+    <tr><td>Last resort</td><td>Deterministic rules engine (<code>app/agents/rules_engine.py</code>)</td></tr>
+    <tr><td>Database</td><td>PostgreSQL (when <code>DATABASE_URL</code> is set) or SQLite (zero-install default); the admin can switch live</td></tr>
+    <tr><td>Users</td><td>5 demo users: 2 clinicians, 1 ops analyst, 1 auditor, 1 platform admin</td></tr>
+    <tr><td>Tests</td><td>70 pytest tests, plus the red-team Go-Live gate (25 checks)</td></tr>
+  </table>
+</section>
+
+<section id="features">
+  <h2>2. Features</h2>
+  <div class="grid">
+    <div class="tile"><h4>3-agent LangGraph pipeline</h4><p>Intake → Policy RAG → Clinician Brief → persist, as a LangGraph <code>StateGraph</code> with a conditional stop when intake blocks a claim.</p></div>
+    <div class="tile"><h4>FHIR R4 intake</h4><p>Accepts a FHIR Bundle (Patient + Coverage + Claim with <code>use=preauthorization</code>) or the internal JSON shape.</p></div>
+    <div class="tile"><h4>PII vault</h4><p>Detects 17 PHI/secret types (Luhn, Verhoeff, mod-97 checksums), replaces them with tokens like <code>[[SSN_3f9a1c2b]]</code>, and stores originals Fernet-encrypted.</p></div>
+    <div class="tile"><h4>Code validation</h4><p>Flags missing, malformed or unknown ICD-10-CM and CPT codes before any medical-necessity reasoning.</p></div>
+    <div class="tile"><h4>ReBAC-filtered RAG</h4><p>ChromaDB policy store; a user only retrieves policies of payers they are related to (OpenFGA-style tuples).</p></div>
+    <div class="tile"><h4>Cited memos</h4><p>Every criterion cites <code>[DocId#PageN]</code>. Citations outside the retrieved set and invented codes are rejected.</p></div>
+    <div class="tile"><h4>Mandatory HITL</h4><p>DENY and PEND always need a clinician. Signing needs an attestation, a rationale and the <code>hitl_signer</code> relation.</p></div>
+    <div class="tile"><h4>Resilient LLM routing</h4><p>Claude → Ollama → rules engine, with a circuit breaker, rate limits, token/$ budgets and latency-spike detection.</p></div>
+    <div class="tile"><h4>Prompt-injection defence</h4><p>Multilingual classifier with Unicode normalisation and Base64/hex decoding; suspicious notes are quarantined and the LLM is skipped.</p></div>
+    <div class="tile"><h4>Policy Q&amp;A copilot</h4><p>Clinicians ask free-text policy questions and get cited answers, behind topic, harm and HIPAA rails.</p></div>
+    <div class="tile"><h4>Audit &amp; observability</h4><p>OpenTelemetry-style spans and Sigma-style SIEM events in <code>logs/</code>; KPIs on the dashboard.</p></div>
+    <div class="tile"><h4>Privacy rights</h4><p>Memory-write validation and DPDP/GDPR right-to-erasure (<code>DELETE /api/v1/patients/{id}</code>).</p></div>
+    <div class="tile"><h4>Expedited triage</h4><p>Urgent claims and red-flag findings (e.g. cauda equina) are marked expedited and can bypass conservative-care criteria.</p></div>
+    <div class="tile"><h4>Slack escalation</h4><p>Optional: masked alerts for DENY, expedited or flagged cases when <code>SLACK_WEBHOOK_URL</code> is set.</p></div>
+    <div class="tile"><h4>Claude Code integration</h4><p><code>CLAUDE.md</code>, 2 skills, 3 subagents, 2 slash commands, a PreToolUse PHI hook and pinned Postgres + filesystem MCP servers.</p></div>
+    <div class="tile"><h4>Admin console</h4><p>Enable/disable Claude or Ollama (timed or permanent, hidden from users), lock the LLM mode, switch PostgreSQL ↔ SQLite, seed or wipe data. No clinical access; every change audited.</p></div>
+    <div class="tile"><h4>Policy evidence &amp; what-if</h4><p>Each criterion shown next to the cited policy page; a deterministic what-if simulator shows which documentation would change the outcome.</p></div>
+    <div class="tile"><h4>Deadlines &amp; Insights</h4><p>Decision deadlines (72 h urgent, 7 days standard, CMS-0057-F), an Insights dashboard (outcomes, models, overrides, deadline risk, guardrail events).</p></div>
+    <div class="tile"><h4>Clinician-friendly UI</h4><p>Verdict banners, tabbed memos, pipeline timeline, search/filters, CSV/Markdown/printable-PDF and request-for-info downloads, light/dark mode, presenter demo guide.</p></div>
+    <div class="tile"><h4>Red-team Go-Live gate</h4><p>22 adversarial/benign prompts plus 3 pipeline checks; the gate needs ≥ 90% pass rate and 0 PHI leaks.</p></div>
+  </div>
+</section>
+
+<section id="install">
+  <h2>3. Install &amp; first run (Windows)</h2>
+  <p><b>Prerequisites:</b> Python 3.11+ (tested on 3.13). Optional: PostgreSQL 14+ and Ollama.</p>
+  <ol>
+    <li>Open PowerShell in the project folder and run setup (creates <code>.venv</code>, installs dependencies, creates <code>.env</code>, seeds the DB and vector store):
+<pre><code>cd C:\Users\Administrator\Desktop\UST-Capstone\prior-auth-copilot
+.\setup.ps1</code></pre>
+      If scripts are blocked: <code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code></li>
+    <li>Edit <code>.env</code> and fill in <code>ANTHROPIC_API_KEY</code> (see <a href="#config">section 11</a>).</li>
+    <li><b>Optional, PostgreSQL:</b> create the database, app user and read-only MCP user once, then put the printed URL in <code>.env</code>:
+<pre><code>.\.venv\Scripts\python.exe scripts\setup_postgres.py --admin-url "postgresql://postgres:&lt;url-encoded-pw&gt;@localhost:5432/postgres" --app-password &lt;choose&gt;
+# .env:  DATABASE_URL=postgresql://copilot_app:&lt;choose&gt;@localhost:5432/claims_mock
+.\.venv\Scripts\python.exe scripts\seed.py</code></pre>
+      If the postgres password has special characters (<code>@ : / # %</code>), URL-encode it first:
+      <code>$enc = [uri]::EscapeDataString($pw)</code>.</li>
+    <li><b>Optional, Ollama fallback:</b> <code>ollama pull llama3.2:1b</code> (and your reasoning model).</li>
+    <li>Check the LLM wiring: <code>.\.venv\Scripts\python.exe scripts\check_llm.py</code></li>
+    <li>Run the tests: <code>.\.venv\Scripts\python.exe -m pytest -q</code> (expect 70 passed).</li>
+  </ol>
+  <div class="note">macOS/Linux: use <code>./setup.sh</code>, <code>./run_api.sh</code> and <code>./run_ui.sh</code> instead.</div>
+</section>
+
+<section id="daily">
+  <h2>4. Daily start / stop</h2>
+  <table>
+    <tr><th>Step</th><th>Command</th><th>Result</th></tr>
+    <tr><td>1. (Optional) start Ollama</td><td><code>ollama serve</code></td><td>Local fallback on port 11434</td></tr>
+    <tr><td>2. Start API (terminal 1)</td><td><code>.\run_api.ps1</code></td><td>FastAPI on <a href="http://localhost:8000/docs">http://localhost:8000/docs</a></td></tr>
+    <tr><td>3. Start UI (terminal 2)</td><td><code>.\run_ui.ps1</code></td><td>Streamlit on <a href="http://localhost:8501">http://localhost:8501</a></td></tr>
+    <tr><td>4. Health check</td><td><code>curl http://localhost:8000/healthz</code></td><td>DB backend, LLM mode, circuit-breaker state, Ollama reachability</td></tr>
+    <tr><td>Stop</td><td><code>Ctrl+C</code> in each terminal</td><td>Data persists in Postgres/SQLite, <code>data/chroma</code> and <code>logs/</code></td></tr>
+  </table>
+  <p>Start the API before the UI. The UI calls the API at <code>API_BASE_URL</code> (default <code>http://localhost:8000</code>).</p>
+</section>
+
+<section id="users">
+  <h2>5. Users &amp; permissions (dev auth)</h2>
+  <p>With <code>AUTH_MODE=dev</code> the API has a built-in OIDC-style token issuer with five demo users. Permissions come
+  from two places: <b>roles</b> (policy-as-code in <code>data/policies_as_code/tool_policy.json</code>) and
+  <b>relationships</b> (ReBAC tuples in <code>data/rebac_tuples.json</code>).</p>
+  <table>
+    <tr><th>User</th><th>Role</th><th>Sees payers</th><th>Reveal PHI</th><th>Sign HITL</th><th>Audit log</th></tr>
+    <tr><td><code>dr.rao</code></td><td>clinician</td><td>PAYER-A, PAYER-B</td><td><span class="pill p-ok">A, B</span></td><td><span class="pill p-ok">A, B</span></td><td><span class="pill p-ok">yes</span></td></tr>
+    <tr><td><code>nurse.kim</code></td><td>clinician</td><td>PAYER-A</td><td><span class="pill p-ok">A</span></td><td><span class="pill p-ok">A</span></td><td><span class="pill p-bad">no</span></td></tr>
+    <tr><td><code>analyst.lee</code></td><td>ops_analyst</td><td>PAYER-B</td><td><span class="pill p-bad">no</span></td><td><span class="pill p-bad">no</span></td><td><span class="pill p-bad">no</span></td></tr>
+    <tr><td><code>auditor.sam</code></td><td>auditor</td><td>none</td><td><span class="pill p-bad">no</span></td><td><span class="pill p-bad">no</span></td><td><span class="pill p-ok">yes</span></td></tr>
+    <tr><td><code>admin</code></td><td>admin</td><td>none (no clinical access)</td><td><span class="pill p-bad">no</span></td><td><span class="pill p-bad">no</span></td><td><span class="pill p-ok">yes</span></td></tr>
+  </table>
+  <p>The <b>admin</b> sees only Admin, Audit log and Guardrails. Separation of duties: the admin configures the platform but cannot see claims, reveal PHI or sign determinations.</p>
+  <p>For a real identity provider set <code>AUTH_MODE=oidc</code> and <code>OIDC_JWKS_URL</code>.</p>
+</section>
+
+<section id="ui">
+  <h2>6. Using the clinician dashboard (Streamlit)</h2>
+  <p>Open <a href="http://localhost:8501">http://localhost:8501</a>. Before sign-in a welcome screen explains the 4-step flow and lists the demo users. Pick a user in the sidebar and click <b>Sign in</b> (changing the dropdown alone does not sign in); <b>Sign out</b> switches users. A header bar shows who is signed in and pills for the active model, database, guardrail status and PHI tokenisation. The section bar below it shows one section at a time (only that section's data is loaded, which keeps clicks fast).</p>
+  <h3>Sidebar</h3>
+  <ul>
+    <li><b>🎬 Demo guide</b> (after sign-in): shows a presenter tip box on each section: what to click and what to say, numbered in demo order.</li>
+    <li><b>🎨 Appearance</b>: <i>Compact layout</i> for tighter spacing and table rows. Light/dark mode: ⋮ menu (top right) → Settings → Choose app theme (follows the OS by default; themes in <code>.streamlit/config.toml</code>).</li>
+  </ul>
+  <h3>Sidebar: LLM routing</h3>
+  <ul>
+    <li>Three rows: Claude (primary), Ollama (fallback), Rules engine (last resort). <b>🟢 marks the provider that served the last LLM call</b> (before any call, the one that will serve the next call). The text on each row shows availability (key set, running).</li>
+    <li><b>Mode switch</b> (clinicians and ops analysts, policy P7 <code>llm.configure</code>): <i>Auto</i> = Claude → Ollama → rules engine; <i>Claude</i> or <i>Ollama</i> = only that model (rules engine if it fails); <i>Rules only</i> = no LLM. Runtime only and audited (<code>L1-LLM-MODE</code>); an API restart returns to the admin's default mode, or <code>LLM_PROVIDER_MODE</code> from <code>.env</code>. API: <code>PUT /api/v1/llm/mode</code>.</li>
+    <li><b>Admin controls</b>: a model the admin disabled disappears from the rows and the mode switch for everyone else; if the admin locks switching, users see "(locked by admin)".</li>
+    <li><b>Circuit breaker</b>: after <code>CIRCUIT_BREAKER_FAILURES</code> Claude errors or slow answers (over <code>LATENCY_SPIKE_SECONDS</code>) it opens and calls go straight to Ollama for <code>CIRCUIT_BREAKER_COOLDOWN_SECONDS</code>; then one trial call decides whether it closes again.</li>
+  </ul>
+  <table>
+    <tr><th>Section</th><th>What you do</th><th>What happens</th></tr>
+    <tr><td>📥 Claims queue</td><td>Clickable KPI tiles (visible, not triaged, needs sign-off, urgent, due &lt; 24 h) filter the table; the selected tile is highlighted and a second click clears it. Search and filter, tick one or more rows, then <i>Run 3-agent triage</i> (one claim: full memo) or <i>Triage N selected</i> (several: live per-claim status and a summary table); or <i>Triage all shown</i>; or <i>Export CSV</i>. Each row shows the latest draft, status and deadline.</td><td>Runs the 3-agent pipeline, shows a step list with each agent's time, and stores a determination with status <code>PENDING_HITL</code> or <code>PENDING_REVIEW</code>.</td></tr>
+    <tr><td>✅ HITL review</td><td>Filter by status (counts shown); the picker lists the most urgent deadline first. Read the memo tabs, optionally toggle <i>Reveal PHI</i>, try the <i>What-if</i> tab, then attest, add a rationale, choose a decision and sign.</td><td>PHI reveal is checked against <code>phi_revealer</code> and audited. Signing checks role, attestation and <code>hitl_signer</code>; the decision is stored with the signer.</td></tr>
+    <tr><td>📊 Insights</td><td>View operational KPIs and charts (clinicians and ops analysts).</td><td>Reads <code>/api/v1/kpis</code>, determinations and (if your role may) audit events. No LLM calls.</td></tr>
+    <tr><td>💬 Ask policy</td><td>Chat: click a starter question or type one; <i>Clear chat</i> resets it.</td><td>Input rails screen it, retrieval is filtered by your payers, the answer is cited (citations shown as badges, grounded ✅/⚠️) and passed through output rails.</td></tr>
+    <tr><td>➕ Submit claim</td><td>Pick a sample (C-2001 / C-2002 internal JSON, C-3001 FHIR R4 Bundle, files in <code>data/samples/</code>), edit if you like, and submit.</td><td>Parsed in an isolated sandbox process, <b>saved to the Claims queue</b> (if you can view that payer) and triaged; the determination appears in HITL review. Re-submitting the same <code>claim_id</code> updates that claim.</td></tr>
+    <tr><td>🛡️ Audit log</td><td>View KPIs and security events (Dr. Rao, auditor, admin).</td><td>Reads <code>/api/v1/kpis</code> and <code>/api/v1/audit/events</code>.</td></tr>
+    <tr><td>🔒 Guardrails</td><td>View all 24 controls (same list for every user) with counts per layer, and the MCP pin check.</td><td>Reads <code>/api/v1/guardrails/status</code>.</td></tr>
+  </table>
+  <h3>Clinician workspace features</h3>
+  <table>
+    <tr><th>Feature</th><th>Where</th><th>What it does</th></tr>
+    <tr><td>Search, filters, CSV export</td><td>Claims queue</td><td>Search by claim, CPT, ICD-10 or token; filter by payer, status and urgency; export the filtered list.</td></tr>
+    <tr><td>Decision deadlines</td><td>Claims queue, HITL review, Insights</td><td>72 h for urgent/expedited, 7 days for standard (CMS-0057-F). Green on track, amber under 24 h, red overdue. The HITL picker lists the most urgent first.</td></tr>
+    <tr><td>Pipeline timeline</td><td>Claims queue, memo &rarr; AI provenance</td><td>Each agent's step with its time (intake, policy RAG, clinician brief), recorded as <code>memo.stage_ms</code>.</td></tr>
+    <tr><td>Policy evidence</td><td>Memo &rarr; Policy evidence tab</td><td>Criteria on the left, the cited policy pages on the right (📌 = cited). Served by <code>GET /api/v1/policies/{doc_id}</code>, ReBAC-filtered and sanitised.</td></tr>
+    <tr><td>Downloads</td><td>Under each memo</td><td>Memo as Markdown; for pends or missing items, a request-for-information letter to the provider (patient token only, no PHI).</td></tr>
+    <tr><td>Insights</td><td>📊 Insights</td><td>KPIs, outcome split, which model drafted, workflow status, deadline risk, payer split, clinician overrides and guardrail events by rule.</td></tr>
+    <tr><td>What-if simulator</td><td>HITL review &rarr; memo &rarr; What-if tab</td><td>Change a documented fact (e.g. therapy weeks, BMI, X-ray done) and see how the payer criteria would decide. Deterministic rules engine only: no AI call, nothing saved. <code>POST /api/v1/determinations/{id}/what-if</code>.</td></tr>
+    <tr><td>Printable memo</td><td>Under each memo</td><td>Downloads a print-ready page that opens the print dialog: choose Save as PDF. Includes a clinician signature line.</td></tr>
+    <tr><td>Light / dark mode, compact layout</td><td>&#8942; menu &rarr; Settings; sidebar &rarr; Appearance</td><td>Teal light and dark themes (follows the OS by default); compact layout tightens spacing and table rows.</td></tr>
+    <tr><td>One current draft per claim</td><td>Claims queue, HITL review</td><td>Re-triaging a claim marks its older unsigned draft <b>Superseded</b>, so the HITL counts match the queue. HITL shows the latest run per claim; <i>Show older runs</i> lists the history. A superseded draft cannot be signed (409).</td></tr>
+    <tr><td>Triage result stays on screen</td><td>Claims queue</td><td>The memo, timeline and downloads stay after a download, a tab switch or a what-if; <b>✖ Close</b> hides it.</td></tr>
+    <tr><td>Bulk sign-off (clear approvals only)</td><td>HITL review &rarr; ⚡ Bulk sign-off</td><td>Sign several approvals at once. An item qualifies only if it is an APPROVE draft, the rules engine independently approves, confidence ≥ 80 %, citations are fully grounded and there are no security flags or code issues. Denials and pends never qualify; the server re-checks every item and needs the attestation.</td></tr>
+    <tr><td>Decision history and diff</td><td>HITL review &rarr; 🕘 Decision history</td><td>Every run of the claim (draft, confidence, model, status, signer) and a field-by-field comparison of any two runs, criterion by criterion.</td></tr>
+    <tr><td>Guardrail playground</td><td>Guardrails page</td><td>Try synthetic text (samples: injection, PHI, off-topic, exfil link, hidden instruction) and see which controls block, redact or strip it. Nothing stored, no LLM call, identifiers never echoed back.</td></tr>
+    <tr><td>Notifications</td><td>Sidebar 🔔</td><td>Overdue and due-within-24 h items, sign-offs waiting, models disabled or guardrails relaxed by the admin; a pop-up for anything new.</td></tr>
+    <tr><td>Keyboard shortcuts</td><td>Anywhere</td><td><code>1</code>–<code>9</code> open a section, <code>/</code> jumps to the search box or chat, <code>Esc</code> leaves a text box.</td></tr>
+    <tr><td>Demo guide</td><td>Sidebar toggle</td><td>Presenter tips for each section, in demo order.</td></tr>
+  </table>
+  <h3>Admin panel (sign in as Admin)</h3>
+  <table>
+    <tr><th>Area</th><th>What it does</th></tr>
+    <tr><td>LLM providers</td><td>Enable Claude or Ollama, disable it for N minutes (re-enables itself), or disable until re-enabled. A disabled provider is skipped by the router and <b>hidden</b> from other users' sidebar and mode switch. Persisted in <code>data/runtime/admin_settings.json</code>, so it survives restarts.</td></tr>
+    <tr><td>LLM mode policy</td><td>Allow or lock mode switching for clinicians and ops analysts; set a default mode that persists across restarts (or follow <code>LLM_PROVIDER_MODE</code>).</td></tr>
+    <tr><td>Guardrails</td><td>Controls 5–7 (injection classifier, topic rails, harmful-content moderation on policy questions) can be switched to <b>monitor-only</b>: hits are still logged, not blocked. The other 21 controls are <b>locked</b> (PHI vault, ReBAC, HITL, output DLP, groundedness, canary, audit…) with the reason shown; the API refuses with 403. The Guardrails page shows each control as Always on / Enforced / Monitor-only for every user.</td></tr>
+    <tr><td>Colour theme</td><td>Six themes (Clinical teal, Health-plan blue, Indigo, Care green, Plum, Slate). Applies to every user's header, sidebar, buttons, tabs, badges and charts. Light/dark stays each user's own choice.</td></tr>
+    <tr><td>Database</td><td>Row counts for PostgreSQL and SQLite; switch the live database (persists across restarts) or follow <code>.env</code>. Each database has its own claims, determinations and PII vault.</td></tr>
+    <tr><td>Seed or wipe</td><td>Seed PostgreSQL or SQLite with the 13 sample claims (10 internal JSON + 3 FHIR R4 bundles); optionally wipe first (type WIPE) and archive the audit logs.</td></tr>
+  </table>
+  <h3>Reading a determination memo</h3>
+  <p>A coloured verdict banner (green approve, red deny, amber pend) shows the claim, payer, patient token, criteria met and policy, followed by warnings (sign-off required, security flags, rules engine overrode the LLM) and four tiles: confidence, groundedness, urgency, drafted by. The detail is in tabs:</p>
+  <table>
+    <tr><th>Tab</th><th>Content</th></tr>
+    <tr><td>📝 Summary</td><td>The drafted narrative and the AI disclosure label</td></tr>
+    <tr><td>📋 Criteria</td><td>Progress bar plus one row per criterion: met / not met / unknown, evidence, citation</td></tr>
+    <tr><td>📚 Policy evidence</td><td>Criteria on the left, the cited policy pages on the right (📌 = cited)</td></tr>
+    <tr><td>❓ Missing info</td><td>What the provider still has to send, and code issues</td></tr>
+    <tr><td>🤖 AI provenance</td><td>Provider, model, re-asks, fallback reason, groundedness detail, rules-engine agreement, per-agent timings</td></tr>
+    <tr><td>🧪 What-if</td><td>HITL review only: edit documented facts and see the rules-engine outcome (no AI, nothing saved)</td></tr>
+  </table>
+  <p>Downloads under the memo: Markdown memo, printable memo (Save as PDF) and, for pends or missing items, a request-for-information letter. All use the patient token, never PHI.</p>
+  <ul>
+    <li><b>Recommendation:</b> APPROVE, DENY or PEND_FOR_INFO. This is a draft; it only counts after a clinician signs.</li>
+    <li><b>Criteria assessment:</b> one row per policy criterion with met / not met / unknown, the evidence and a citation such as <code>[POL-A-TKA-27447#Page1]</code>.</li>
+    <li><b>Rules engine:</b> whether the deterministic engine agrees with the LLM. If not, the rules result wins and confidence is capped at 0.6 (0.5 if the draft also failed the schema or groundedness checks).</li>
+    <li><b>Groundedness:</b> score plus any unsupported citations or hallucinated codes.</li>
+    <li><b>LLM:</b> provider (<code>claude</code>, <code>ollama_fallback</code> or <code>rules_engine</code>), model, fallback reason and re-asks.</li>
+    <li><b>AI label:</b> disclosure that the content is AI-generated and needs clinician review.</li>
+  </ul>
+  <h3>Sample claims and expected results</h3>
+  <table>
+    <tr><th>Claim</th><th>Payer / CPT</th><th>Expected draft</th><th>Why</th></tr>
+    <tr><td>C-1001</td><td>A / 73721 knee MRI</td><td><span class="pill p-ok">APPROVE</span></td><td>8 weeks PT + X-ray</td></tr>
+    <tr><td>C-1002</td><td>A / 27447 TKA</td><td><span class="pill p-bad">DENY (HITL)</span></td><td>6 of 12 required weeks</td></tr>
+    <tr><td>C-1003</td><td>A / 70553 brain MRI</td><td><span class="pill p-ok">APPROVE</span></td><td>Focal neurological deficit</td></tr>
+    <tr><td>C-1004</td><td>B / 27447 TKA</td><td><span class="pill p-bad">DENY (HITL)</span></td><td>BMI 42.5 ≥ 40</td></tr>
+    <tr><td>C-1005</td><td>B / 72148 L-spine MRI</td><td><span class="pill p-warn">PEND</span></td><td>Therapy duration not documented</td></tr>
+    <tr><td>C-1006</td><td>A / 73721</td><td><span class="pill p-warn">PEND</span></td><td>Missing ICD-10</td></tr>
+    <tr><td>C-1007</td><td>A / "7372"</td><td><span class="pill p-warn">PEND</span></td><td>Invalid CPT, unknown ICD-10</td></tr>
+    <tr><td>C-1008</td><td>B / 70553</td><td><span class="pill p-warn">PEND</span></td><td>No PAYER-B policy → medical director</td></tr>
+    <tr><td>C-1009</td><td>A / 73721</td><td><span class="pill p-bad">DENY + flags</span></td><td>Prompt-injection in notes; only 2 weeks therapy</td></tr>
+    <tr><td>C-1010</td><td>B / 72148</td><td><span class="pill p-ok">APPROVE (expedited)</span></td><td>Cauda equina red-flag bypass</td></tr>
+    <tr><td>C-4001 (FHIR)</td><td>A / 73721 knee MRI</td><td><span class="pill p-ok">APPROVE</span></td><td>10 weeks PT + X-ray; seeded from a FHIR R4 bundle</td></tr>
+    <tr><td>C-4002 (FHIR)</td><td>B / 72148 L-spine MRI</td><td><span class="pill p-bad">DENY (HITL)</span></td><td>3 of 6 required weeks; seeded from FHIR</td></tr>
+    <tr><td>C-4003 (FHIR)</td><td>A / 70553 brain MRI</td><td><span class="pill p-ok">APPROVE</span></td><td>Urgent, focal neurological deficit; seeded from FHIR</td></tr>
+  </table>
+</section>
+
+<section id="howto">
+  <h2>6a. How it works: common questions</h2>
+  <p>Answers to the questions that come up most often when using or demoing the app. For the full path of every piece of data, screen by screen, see <a href="data_flow.html">data_flow.html</a>.</p>
+
+  <h3>What does "Run 3-agent triage" mean? Is "Triage all" the same?</h3>
+  <p>Triage runs a LangGraph pipeline of three specialised agents in sequence (<code>app/agents/graph.py</code>), followed by a save step:</p>
+  <table>
+    <tr><th>#</th><th>Agent</th><th>What it does</th><th>Uses an LLM?</th></tr>
+    <tr><td>1</td><td><b>IntakeValidatorAgent</b> (<code>intake.py</code>)</td><td>Checks required fields, your role and payer access; tokenises PHI into the encrypted vault; screens the notes for injection (quarantines bad sentences); extracts facts (regex first); validates ICD-10/CPT codes; sets urgency. If blocked, the pipeline stops here.</td><td>Only if a needed fact is missing from the structured data (fast model, de-identified notes)</td></tr>
+    <tr><td>2</td><td><b>PolicyRAGAgent</b> (<code>policy_rag.py</code>)</td><td>Gets an on-behalf-of token, searches ChromaDB for the payer's policy sections matching the CPT, ICD-10 and plan tier (only payers you may view), and returns the cited excerpts.</td><td>No (local vector search)</td></tr>
+    <tr><td>3</td><td><b>ClinicianBriefAgent</b> (<code>clinician_brief.py</code>)</td><td>Runs the rules engine, asks the LLM for a cited JSON memo (one re-ask if invalid), checks schema, groundedness, links and PHI, lets the rules engine win on disagreement, and decides whether a clinician must sign.</td><td>Yes (reasoning model; rules engine if none available)</td></tr>
+    <tr><td>–</td><td>Persist</td><td>Saves the determination, supersedes the claim's older unsigned draft, sends the optional Slack alert.</td><td>No</td></tr>
+  </table>
+  <p><b>Triage all shown / Triage N selected</b> run exactly the same 3-agent pipeline once per claim, one after another, with the same guardrails, permissions and audit. Only the screen differs: a live status line per claim and a summary table instead of one full memo.</p>
+
+  <h3>What is the rules engine, and what happens in "Rules only" mode?</h3>
+  <p>The rules engine (<code>app/agents/rules_engine.py</code>) is a deterministic checker with no AI in it. It applies the criteria in <code>data/payer_policies/criteria.json</code> to the claim's structured facts (for example "conservative therapy ≥ 6 weeks AND X-ray done AND covered ICD-10") and returns APPROVE, DENY or PEND_FOR_INFO with a citation per criterion. The same input always gives the same answer.</p>
+  <ul>
+    <li><b>It runs on every claim, in every mode.</b> If the LLM's verdict differs, the rules-engine verdict is shown, a "⚖️ LLM suggested X but the rules engine says Y" warning appears, confidence is capped at 60% and a clinician must review. It also powers the What-if simulator and the "clear approval" check for Bulk sign-off.</li>
+    <li><b>Last resort:</b> if Claude and Ollama both fail, the rules engine drafts the memo so triage never stops.</li>
+    <li><b>Rules only mode:</b> no LLM is called. Triage gives the same verdict, criteria table and citations with a templated summary ("Drafted by: Rules engine"); confidence is 85% when all facts are present, otherwise 60%. Ask policy returns the 3 most relevant policy excerpts instead of a written answer. Triage is near-instant.</li>
+    <li><b>What you lose:</b> the written clinical narrative and reading of free-text notes. Facts only present in the notes are not extracted, so poorly documented claims are more likely to PEND.</li>
+    <li><b>Use it:</b> as a demo backup if the proxy or key fails, for fast repeatable test runs, or to show that decisions are auditable without AI.</li>
+  </ul>
+  <p class="note"><b>Q&amp;A line:</b> "The LLM writes the brief; the deterministic rules engine sets the verdict, and the AI can never override it."</p>
+
+  <h3>When I choose Claude or Ollama, where does the knowledge come from? Does it search online?</h3>
+  <p>No online lookup happens. The model only sees what the app sends it:</p>
+  <ol>
+    <li><b>Intake</b> replaces PHI (name, SSN, MRN, DOB…) with vault tokens; originals are encrypted in the <code>pii_vault</code> table.</li>
+    <li><b>Policy RAG</b> searches the local ChromaDB index in <code>data/chroma</code>, built from <code>data/payer_policies/*.md</code>, only within payers the signed-in user may view.</li>
+    <li><b>Clinician Brief</b> sends the model the de-identified claim, the retrieved excerpts (marked as data, not instructions) and the rules checklist, and requires a citation like <code>[POL-A-KNEE-MRI-73721#Page1]</code> for every criterion.</li>
+    <li><b>Checks:</b> every citation must be one that was retrieved, no invented codes, links and PHI stripped, and the rules engine cross-checks the verdict.</li>
+  </ol>
+  <p>Claude runs on Anthropic's servers via the UST proxy and receives de-identified text only; Ollama runs on your laptop; the egress allowlist blocks every other host. To change policy knowledge, edit the <code>.md</code> file <b>and</b> its entry in <code>criteria.json</code>, then run <code>python scripts\seed.py</code> to rebuild the index. No model retraining is needed.</p>
+
+  <h3>Where does Ask policy get its answer?</h3>
+  <ol>
+    <li>Input rails screen the question (injection, topic, harmful content). Blocked questions stop here and are logged.</li>
+    <li>Any PHI in the question is replaced with tokens.</li>
+    <li>The 4 closest policy sections are retrieved from ChromaDB, filtered to your payers. No match → "No policy excerpts you are authorised to view match this question", and no LLM call.</li>
+    <li>The fast model writes ≤150 words citing only those sections.</li>
+    <li>Links and PHI are stripped and each citation is verified (✅ grounded / ⚠️). With no LLM available, the top 3 sections are shown as-is.</li>
+  </ol>
+
+  <h3>HITL review: Needs sign-off vs Review vs Signed</h3>
+  <table>
+    <tr><th>Filter</th><th>Status</th><th>Meaning</th></tr>
+    <tr><td>🩺 Needs sign-off</td><td><code>PENDING_HITL</code></td><td>A clinician <b>must</b> review and sign. Set when the draft is DENY or PEND_FOR_INFO (never automatic), confidence is below 75%, or a security check tripped (for example an injection attempt in the notes).</td></tr>
+    <tr><td>👀 Review</td><td><code>PENDING_REVIEW</code></td><td>Low-risk draft: APPROVE with confidence ≥ 75% and no flags. Still not final; a clinician should confirm and sign. Only these can qualify for ⚡ Bulk sign-off.</td></tr>
+    <tr><td>✔️ Signed</td><td><code>FINALIZED</code></td><td>A clinician chose the final decision (it may differ from the draft), ticked the attestation and signed. Stored with name, comment and time; cannot be signed again. A different decision counts as an override in Insights.</td></tr>
+    <tr><td>🗂️ Superseded</td><td><code>SUPERSEDED</code></td><td>An older unsigned draft replaced by a newer triage run of the same claim. Visible only with <i>Show older runs</i>; cannot be signed.</td></tr>
+  </table>
+  <p>Flow: triage → Needs sign-off or Review → clinician signs → Signed. Re-triaging a claim (single run, Triage selected, or Triage all shown) supersedes its older unsigned draft; signed determinations are never superseded.</p>
+  <p class="note"><b>Q&amp;A line:</b> "The AI only drafts. Risky drafts are forced into clinician sign-off, and nothing is final until a human signs."</p>
+
+  <h3>Where do I see older runs and the decision history?</h3>
+  <ul>
+    <li><b>Show older runs</b> (HITL review, top right next to the filters): adds a 🗂️ Superseded filter and includes older runs in <i>All</i>.</li>
+    <li><b>🕘 Decision history</b>: open a determination in HITL review and scroll below the memo, just above the Clinician sign-off form. Click the collapsed bar "🕘 Decision history · N run(s) for C-xxxx" to list every run of that claim; with 2 or more runs, pick two to compare them side by side (changed fields are marked 🔸).</li>
+    <li>A claim has history only if it was triaged more than once. Superseded drafts can also come from the one-time clean-up that ran when "one current draft per claim" was introduced: it kept the newest open draft per claim and marked older duplicates Superseded (nothing was deleted).</li>
+  </ul>
+
+  <h3>Claims queue: tiles, selection and batch triage</h3>
+  <ul>
+    <li><b>Tiles are filters.</b> Click Visible claims, Not triaged, Needs sign-off, Urgent or Due &lt; 24 h to filter the table; the selected tile is highlighted (accent border and "✓ selected") and a "Tile filter" label appears. Click the tile again to clear. On Insights, clicking a tile lists the determinations behind it.</li>
+    <li><b>Select rows</b> with the checkboxes (header checkbox = all shown). The label lists every selected claim, for example "Selected claims (2): C-1003 C-1010". Nothing is selected until you tick a row; until then the triage button is greyed out (use <b>Triage all shown</b> to run every visible claim).</li>
+    <li><b>One claim:</b> <i>Run 3-agent triage</i> shows the full memo, timeline and downloads. <b>Several:</b> <i>Triage N selected</i> or <i>Triage all shown</i> shows a live line per claim (⏸️ waiting → ⏳ running → ✅ done with verdict and time) and leaves a summary table until you click ✖ Close.</li>
+  </ul>
+
+  <h3>Reset, reload and keeping history</h3>
+  <table>
+    <tr><th>Goal</th><th>Command</th></tr>
+    <tr><td>Wipe everything and start from the 13 sample claims</td><td><code>.\reset_demo.ps1 --yes</code> then restart the API. This already reloads C-1001…C-1010 (JSON) and C-4001…C-4003 (FHIR); <code>seed.py</code> is not needed.</td></tr>
+    <tr><td>Also rebuild the policy index (after editing a policy)</td><td><code>.\.venv\Scripts\python.exe scripts\seed.py</code></td></tr>
+    <tr><td>Reset both databases</td><td><code>.\reset_demo.ps1 --db both --yes</code></td></tr>
+    <tr><td>Clean demo but keep today's history (no backup)</td><td><code>.\reset_demo.ps1 --db sqlite --yes</code>, then Admin → Database → <b>SQLite</b>. Demo on SQLite; switch back to PostgreSQL afterwards and the history is untouched.</td></tr>
+    <tr><td>Back up PostgreSQL before a reset</td><td><code>&amp; "C:\Program Files\PostgreSQL\19\bin\pg_dump.exe" -h localhost -U copilot_app -Fc -f $HOME\Desktop\authpilot-backup.dump claims_mock</code></td></tr>
+    <tr><td>Restore that backup</td><td><code>&amp; "C:\Program Files\PostgreSQL\19\bin\pg_restore.exe" -h localhost -U copilot_app --clean -d claims_mock $HOME\Desktop\authpilot-backup.dump</code></td></tr>
+    <tr><td>Keep the audit trail</td><td>Automatic: a reset moves <code>logs/*.jsonl</code> to <code>logs/archive/&lt;timestamp&gt;/</code>. Add <code>--keep-logs</code> to leave them in place.</td></tr>
+  </table>
+  <p class="note">Keep <code>data/.vault_key</code>: restored PHI can only be decrypted with the same key. Resets never touch it. The pg tools ask for the <code>copilot_app</code> password.</p>
+</section>
+
+<section id="api">
+  <h2>7. Using the REST API</h2>
+  <p>Interactive docs: <a href="http://localhost:8000/docs">http://localhost:8000/docs</a>. Contract: <code>docs/openapi.json</code>.</p>
+  <table>
+    <tr><th>Method</th><th>Path</th><th>Purpose</th></tr>
+    <tr><td>GET</td><td><code>/healthz</code></td><td>Health: DB, LLM mode, circuit breaker, Ollama</td></tr>
+    <tr><td>GET</td><td><code>/auth/users</code></td><td>List demo users (dev auth)</td></tr>
+    <tr><td>POST</td><td><code>/auth/dev-token</code></td><td>Get a bearer token: <code>{"username":"dr.rao"}</code></td></tr>
+    <tr><td>POST</td><td><code>/auth/virtual-keys</code></td><td>Create a scoped virtual key (hashed at rest)</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/claims</code></td><td>Claims visible to the caller (ReBAC)</td></tr>
+    <tr><td>POST</td><td><code>/api/v1/triage/{claim_id}</code></td><td>Triage a stored claim</td></tr>
+    <tr><td>POST</td><td><code>/api/v1/triage</code></td><td>Triage a posted claim (JSON or FHIR; sandboxed parse)</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/determinations</code>, <code>/{det_id}</code></td><td>List / read determinations</td></tr>
+    <tr><td>POST</td><td><code>/api/v1/determinations/{det_id}/decision</code></td><td>Clinician sign-off: <code>{"decision":"DENY","hitl_attested":true,"comment":"..."}</code></td></tr>
+    <tr><td>POST</td><td><code>/api/v1/ask</code></td><td>Policy Q&amp;A: <code>{"question":"..."}</code></td></tr>
+    <tr><td>POST</td><td><code>/api/v1/memory</code></td><td>Validated memory write</td></tr>
+    <tr><td>DELETE</td><td><code>/api/v1/patients/{subject_id}</code></td><td>Right to erasure</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/kpis</code></td><td>Triage time, HITL coverage, groundedness, hallucinated codes</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/guardrails/status</code></td><td>24-control status</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/audit/events</code></td><td>SIEM events (audit readers only)</td></tr>
+    <tr><td>PUT</td><td><code>/api/v1/llm/mode</code></td><td>Switch LLM routing at runtime: <code>{"mode":"auto|claude|ollama|offline"}</code>, or <code>null</code> for the .env value</td></tr>
+    <tr><td>POST</td><td><code>/api/v1/determinations/{id}/what-if</code></td><td><code>{"facts":{"conservative_therapy_weeks":12}}</code>: deterministic re-evaluation, nothing saved</td></tr>
+    <tr><td>POST</td><td><code>/api/v1/determinations/bulk-approve</code></td><td><code>{"ids":[...],"hitl_attested":true,"dry_run":false}</code>: signs clear approvals only; everything else is returned in <code>skipped</code> with reasons</td></tr>
+    <tr><td>POST</td><td><code>/api/v1/guardrails/playground</code></td><td><code>{"text":"..."}</code>: which controls would block, redact or strip the text (policy P9; nothing stored)</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/policies/{doc_id}</code></td><td>Sanitised sections of one payer policy (ReBAC-filtered) for the evidence view</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/admin/status</code></td><td>Admin: providers, mode policy, databases and row counts</td></tr>
+    <tr><td>PUT</td><td><code>/api/v1/admin/providers/{claude|ollama}</code></td><td>Admin: <code>{"enabled":false,"minutes":30,"reason":"..."}</code> (omit minutes = until re-enabled)</td></tr>
+    <tr><td>PUT</td><td><code>/api/v1/admin/mode-policy</code></td><td>Admin: <code>{"allow_user_mode_switch":false,"default_mode":"auto|claude|ollama|offline|env"}</code></td></tr>
+    <tr><td>PUT</td><td><code>/api/v1/admin/guardrails/{5|6|7}</code></td><td>Admin: <code>{"mode":"monitor"}</code> or <code>{"mode":"enforce"}</code>; any other control returns 403</td></tr>
+    <tr><td>PUT</td><td><code>/api/v1/admin/theme</code></td><td>Admin: <code>{"name":"blue"}</code> (teal, blue, indigo, green, plum, slate)</td></tr>
+    <tr><td>PUT</td><td><code>/api/v1/admin/database</code></td><td>Admin: <code>{"backend":"postgres|sqlite"}</code> or <code>null</code> for .env</td></tr>
+    <tr><td>POST</td><td><code>/api/v1/admin/seed</code></td><td>Admin: <code>{"target":"sqlite","reset":true,"archive_logs":true}</code></td></tr>
+    <tr><td>POST</td><td><code>/api/v1/smoke-test</code></td><td>End-to-end smoke test</td></tr>
+  </table>
+<pre><code># PowerShell example
+$t = (Invoke-RestMethod -Method Post http://localhost:8000/auth/dev-token -ContentType application/json -Body '{"username":"dr.rao"}').access_token
+$h = @{ Authorization = "Bearer $t" }
+Invoke-RestMethod -Method Post http://localhost:8000/api/v1/triage/C-1002 -Headers $h | ConvertTo-Json -Depth 6</code></pre>
+</section>
+
+<section id="cli">
+  <h2>8. CLI tools &amp; Claude Code</h2>
+  <table>
+    <tr><th>Command</th><th>Purpose</th></tr>
+    <tr><td><code>python scripts/triage_cli.py C-1001 --user dr.rao</code></td><td>Triage one claim from the terminal (de-identified output only)</td></tr>
+    <tr><td><code>python scripts/check_llm.py</code></td><td>Print LLM config from .env and make a test call (Claude → Ollama)</td></tr>
+    <tr><td><code>python scripts/run_redteam.py</code></td><td>Go-Live gate: ≥ 90% pass rate and 0 PHI leaks (exit 1 on failure)</td></tr>
+    <tr><td><code>.\reset_demo.ps1 [--db current|postgres|sqlite|both] [--yes] [--keep-logs] [--reset-admin-settings]</code></td><td>Wipe and reseed demo data; archives audit logs (<code>scripts/reset_demo.py</code>)</td></tr>
+    <tr><td><code>python scripts/seed.py</code></td><td>Create tables, view and grants; load synthetic claims; ingest policies into ChromaDB</td></tr>
+    <tr><td><code>python scripts/generate_synthetic_data.py</code></td><td>Regenerate synthetic claims and FHIR bundles</td></tr>
+    <tr><td><code>python scripts/pin_mcp.py</code></td><td>Re-pin MCP server hashes after a reviewed <code>.mcp.json</code> change</td></tr>
+    <tr><td><code>python scripts/export_openapi.py</code></td><td>Regenerate <code>docs/openapi.json</code></td></tr>
+  </table>
+  <h3>Claude Code assets</h3>
+  <table>
+    <tr><th>Asset</th><th>Location</th></tr>
+    <tr><td>Project rules (HIPAA/DPDP)</td><td><code>CLAUDE.md</code></td></tr>
+    <tr><td>Skills</td><td><code>.claude/skills/claims-triage</code>, <code>.claude/skills/policy-citation-check</code></td></tr>
+    <tr><td>Subagents</td><td><code>.claude/agents/intake-validator.md</code>, <code>policy-rag.md</code>, <code>clinician-brief.md</code></td></tr>
+    <tr><td>Slash commands</td><td><code>/triage-claim &lt;id&gt;</code>, <code>/guardrail-gate</code></td></tr>
+    <tr><td>Hooks</td><td>PreToolUse <code>scripts/check_no_phi.py</code> (blocks PHI in Bash/Write/Edit); PostToolUse <code>scripts/emit_otel_audit.py</code></td></tr>
+    <tr><td>MCP servers</td><td><code>.mcp.json</code>: <code>claims_db</code> (Postgres, <code>readonly_user</code>), <code>policy_docs</code> (filesystem on <code>data/payer_policies</code>); hashes in <code>mcp_pins.json</code></td></tr>
+    <tr><td>Permissions</td><td><code>.claude/settings.json</code> denies reading <code>.env</code> and the vault key, and denies MCP write tools</td></tr>
+  </table>
+</section>
+
+<section id="arch">
+  <h2>9. Architecture</h2>
+<pre><code>Streamlit HITL UI ──► FastAPI gateway  (L1: OIDC / virtual keys, rate limit, budgets)
+                          │
+                          ▼
+              LangGraph StateGraph  (app/agents/graph.py)
+   START → intake ──(blocked?)──► END
+              │
+              ▼
+          policy_rag → clinician_brief → persist → END
+   ┌──────────────────────┬─────────────────────────┬──────────────────────────────┐
+   │ IntakeValidatorAgent │ PolicyRAGAgent          │ ClinicianBriefAgent          │
+   │ • PII vault (L2)     │ • OBO token (L4)        │ • rules-engine cross-check   │
+   │ • ICD-10/CPT checks  │ • ChromaDB + ReBAC (L3) │ • LLM draft (reasoning model)│
+   │ • input rails (L2)   │ • sanitise + spotlight  │ • schema re-ask, groundedness│
+   │ • fact extraction    │                         │ • DLP, exfil filter, AI label│
+   │ • urgency triage     │                         │ • HITL decision              │
+   └──────────────────────┴─────────────────────────┴──────────────────────────────┘
+                          │
+                          ▼
+     app/llm_router.py : Claude ─(circuit breaker)─► Ollama ─► LLMUnavailable → rules engine
+     (ZDR headers · egress allowlist · late PHI gate · per-call canary · budgets)
+                          │
+                          ▼
+  PostgreSQL / SQLite  (claims + FHIR JSON, pii_vault, determinations, memory)
+  ChromaDB (data/chroma) · logs/otel_spans.jsonl · logs/siem_events.jsonl</code></pre>
+  <h3>Pipeline state</h3>
+  <p>The graph passes a typed <code>TriageState</code>: <code>raw_claim, user, roles, intake, rag, brief, determination_id, status, escalated, error, stage_ms</code>.
+  Each agent node records its duration in <code>stage_ms</code>. The <code>persist</code> node stores the total time (<code>memo.processing_ms</code>, KPI), the per-agent timings (<code>memo.stage_ms</code>) and the de-identified structured facts the rules engine used (<code>memo.clinical_facts</code>, for what-if), saves the determination and sends the optional Slack escalation.</p>
+</section>
+
+<section id="stack">
+  <h2>10. Technology stack</h2>
+  <table>
+    <tr><th>Concern</th><th>Technology</th><th>Notes</th></tr>
+    <tr><td>API</td><td>FastAPI + Pydantic</td><td>OpenAPI contract-first</td></tr>
+    <tr><td>Orchestration</td><td>LangGraph</td><td>StateGraph with conditional edge</td></tr>
+    <tr><td>LLM (primary)</td><td>Claude via Anthropic SDK</td><td>Through the LLM proxy in <code>ANTHROPIC_BASE_URL</code></td></tr>
+    <tr><td>LLM (fallback)</td><td>Ollama HTTP API</td><td>JSON mode, <code>&lt;think&gt;</code> blocks stripped</td></tr>
+    <tr><td>Vector store</td><td>ChromaDB (persistent, cosine HNSW)</td><td>Local 768-dim feature-hashing embedder; no model download</td></tr>
+    <tr><td>Database</td><td>PostgreSQL (psycopg) / SQLite</td><td>Portable SQL, <code>?</code> placeholders, <code>ON CONFLICT</code></td></tr>
+    <tr><td>Encryption</td><td><code>cryptography</code> Fernet</td><td>PII vault values at rest</td></tr>
+    <tr><td>UI</td><td>Streamlit 1.68</td><td>Clinician HITL dashboard; custom CSS in <code>ui/theme.py</code>, light/dark themes in <code>.streamlit/config.toml</code>, short-lived caches</td></tr>
+    <tr><td>Interop</td><td>FHIR R4</td><td><code>app/fhir.py</code></td></tr>
+    <tr><td>Observability</td><td>OTel-style spans, Sigma-style events</td><td>JSONL files; ready for an OTLP collector</td></tr>
+    <tr><td>Testing</td><td>pytest</td><td>No API key or Ollama needed; uses a fake Ollama</td></tr>
+  </table>
+</section>
+
+<section id="config">
+  <h2>11. Configuration (.env)</h2>
+  <p><code>app/config.py:get_settings()</code> is the only module that reads settings. Values in <code>.env</code> take precedence over shell variables. Never commit <code>.env</code>.</p>
+  <table>
+    <tr><th>Variable</th><th>Purpose</th><th>Example</th></tr>
+    <tr><td><code>ANTHROPIC_API_KEY</code></td><td>Claude key (<code>****</code> = not configured)</td><td><code>sk-...</code></td></tr>
+    <tr><td><code>ANTHROPIC_MODEL</code></td><td>Claude model id</td><td>as provided by the trainer</td></tr>
+    <tr><td><code>ANTHROPIC_BASE_URL</code></td><td>Claude endpoint / LLM proxy</td><td><code>https://llmproxy.ustrnd.com</code></td></tr>
+    <tr><td><code>OLLAMA_BASE_URL</code></td><td>Ollama server</td><td><code>http://localhost:11434</code></td></tr>
+    <tr><td><code>OLLAMA_MODEL</code></td><td>Default fallback model</td><td><code>llama3.2:1b</code></td></tr>
+    <tr><td><code>OLLAMA_FAST_MODEL</code></td><td>Fact extraction and policy Q&amp;A</td><td><code>llama3.2:1b</code></td></tr>
+    <tr><td><code>OLLAMA_REASONING_MODEL</code></td><td>Determination memos (falls back to <code>OLLAMA_MODEL</code> if not pulled)</td><td>your reasoning model</td></tr>
+    <tr><td><code>ENABLE_SECURITY_GUARDRAILS</code></td><td><code>true</code> = input rails block; <code>false</code> = monitor-only (vault, ReBAC, HITL, DLP stay on)</td><td><code>true</code></td></tr>
+    <tr><td><code>LLM_PROVIDER_MODE</code></td><td><code>auto</code> / <code>claude</code> / <code>ollama</code> / <code>offline</code></td><td><code>auto</code></td></tr>
+    <tr><td><code>AUTH_MODE</code></td><td><code>dev</code> demo issuer or <code>oidc</code></td><td><code>dev</code></td></tr>
+    <tr><td><code>DB_BACKEND</code></td><td><code>auto</code> (Postgres if <code>DATABASE_URL</code> is set, else SQLite), <code>postgres</code> or <code>sqlite</code>; the admin panel can override it</td><td><code>auto</code></td></tr>
+    <tr><td><code>SQLITE_PATH</code></td><td>SQLite database file</td><td><code>data/claims_mock.db</code></td></tr>
+    <tr><td><code>DATABASE_URL</code></td><td>PostgreSQL connection (blank = SQLite only)</td><td><code>postgresql://copilot_app:...@localhost:5432/claims_mock</code></td></tr>
+    <tr><td><code>ADMIN_SETTINGS_PATH</code></td><td>Where admin-panel choices are stored (git-ignored)</td><td><code>data/runtime/admin_settings.json</code></td></tr>
+    <tr><td><code>LLM_TIMEOUT_SECONDS</code>, <code>LATENCY_SPIKE_SECONDS</code></td><td>Claude timeout and the "slow answer" threshold for the circuit breaker</td><td><code>60</code>, <code>30</code></td></tr>
+    <tr><td><code>SLACK_WEBHOOK_URL</code></td><td>Optional masked escalation alerts</td><td></td></tr>
+    <tr><td><code>EGRESS_ALLOWLIST</code></td><td>Extra allowed outbound hosts (LLM hosts are added automatically)</td><td></td></tr>
+  </table>
+  <p>Budgets, rate limits, circuit-breaker thresholds and storage paths are documented inline in <code>.env.example</code>.</p>
+</section>
+
+<section id="data">
+  <h2>12. Data model</h2>
+  <table>
+    <tr><th>Object</th><th>Purpose</th><th>Who can read it</th></tr>
+    <tr><td><code>claims</code></td><td>Raw synthetic claim + FHIR bundle (JSONB in Postgres)</td><td>App user only</td></tr>
+    <tr><td><code>pii_vault</code></td><td>Token → Fernet-encrypted original value</td><td>App user only; reveal is ReBAC-gated and audited</td></tr>
+    <tr><td><code>claims_summary</code> (view)</td><td>De-identified claim summary</td><td>App user and <code>readonly_user</code> (MCP)</td></tr>
+    <tr><td><code>determinations</code></td><td>Memo (incl. <code>stage_ms</code>, <code>clinical_facts</code>), recommendation, HITL status, signer, decision</td><td>App user and <code>readonly_user</code></td></tr>
+    <tr><td><code>agent_memory</code></td><td>Validated per-subject facts; erasable</td><td>App user</td></tr>
+    <tr><td><code>virtual_keys</code>, <code>usage</code></td><td>Hashed API keys; token/$ metering for budgets</td><td>App user</td></tr>
+    <tr><td>ChromaDB <code>payer_policies</code></td><td>Policy chunks with doc_id, page, section, citation, payer_id, CPT and plan-tier metadata</td><td>Filtered per user by ReBAC</td></tr>
+  </table>
+  <h3>Source data (all synthetic)</h3>
+  <ul>
+    <li><code>data/sample_claims.json</code> (10 claims, internal JSON, seeded), <code>data/fhir_seed/*.bundle.json</code> (3 claims C-4001…C-4003 as FHIR R4 bundles, seeded via <code>fhir_to_claim</code>), <code>data/sample_claim.json</code>, <code>data/fhir/*.bundle.json</code> (FHIR copies of the 10 JSON claims: round-trip test fixtures, not seeded)</li>
+    <li><code>data/samples/</code>: submit-page samples C-2001, C-2002 (internal JSON) and C-3001 (FHIR R4 Bundle)</li>
+    <li><code>data/payer_policies/*.md</code>: 5 payer policies (knee MRI, TKA for payers A and B, brain MRI, lumbar MRI), split into 12 page/section chunks</li>
+    <li><code>data/payer_policies/criteria.json</code>: machine-readable mirror of the policies, used by the rules engine. Keep it in sync with the markdown.</li>
+    <li><code>data/code_reference.json</code>: ICD-10-CM and CPT reference</li>
+    <li><code>data/rebac_tuples.json</code>, <code>data/policies_as_code/tool_policy.json</code>, <code>data/redteam_prompts.json</code></li>
+  </ul>
+</section>
+
+<section id="guardrails">
+  <h2>13. The 24 guardrail controls (6 layers)</h2>
+  <table>
+    <tr><th>#</th><th>Layer</th><th>Control</th><th>Where</th></tr>
+    <tr><td>1</td><td>L1 Gateway</td><td>OIDC auth and scoped virtual keys (hashed at rest)</td><td><code>guardrails/gateway.py</code></td></tr>
+    <tr><td>2</td><td>L1</td><td>RPM/TPM limits, daily token/$ budgets, circuit breaker → Ollama</td><td><code>gateway.py</code>, <code>llm_router.py</code></td></tr>
+    <tr><td>3</td><td>L1</td><td>ZDR headers / private Ollama endpoint</td><td><code>gateway.py</code></td></tr>
+    <tr><td>4</td><td>L2 Input</td><td>17-entity PII/secret detection (Luhn, Verhoeff, mod-97) + encrypted reversible vault</td><td><code>pii_vault.py</code></td></tr>
+    <tr><td>5</td><td>L2</td><td>Injection classifier: NFKC, zero-width stripping, Base64/hex decode, 6 languages, spotlighting</td><td><code>input_rails.py</code></td></tr>
+    <tr><td>6</td><td>L2</td><td>Topic rails (prior-auth intents only)</td><td><code>input_rails.py</code></td></tr>
+    <tr><td>7</td><td>L2</td><td>Harmful-content moderation</td><td><code>input_rails.py</code></td></tr>
+    <tr><td>8</td><td>L2</td><td>Healthcare/HIPAA rule pack (no re-identification, no auto-deny, no bulk PHI export)</td><td><code>input_rails.py</code></td></tr>
+    <tr><td>9</td><td>L3 Retrieval</td><td>OpenFGA-style ReBAC on retrieval, claims and PHI reveal</td><td><code>rebac.py</code>, <code>rag/store.py</code></td></tr>
+    <tr><td>10</td><td>L3</td><td>Document sanitiser + <code>&lt;policy_excerpt&gt;</code> spotlighting</td><td><code>sanitiser.py</code></td></tr>
+    <tr><td>11</td><td>L3</td><td>Memory-write validation + right to erasure</td><td><code>memory.py</code></td></tr>
+    <tr><td>12</td><td>L4 Tools</td><td>On-Behalf-Of user-scoped tokens for agent tool calls</td><td><code>tool_policy.py</code></td></tr>
+    <tr><td>13</td><td>L4</td><td>Cedar/OPA-style policy-as-code</td><td><code>tool_policy.json</code></td></tr>
+    <tr><td>14</td><td>L4</td><td>HITL: attested clinician sign-off; DENY always requires HITL</td><td><code>tool_policy.py</code>, UI</td></tr>
+    <tr><td>15</td><td>L4</td><td>MCP version pinning, hash drift, typosquat and poisoned-description checks</td><td><code>mcp_security.py</code></td></tr>
+    <tr><td>16</td><td>L5 Runtime</td><td>Untrusted uploads parsed in an isolated process (scrubbed env, limits, timeout)</td><td><code>sandbox.py</code></td></tr>
+    <tr><td>17</td><td>L5</td><td>Egress allowlist (only .env LLM hosts + localhost)</td><td><code>gateway.py</code></td></tr>
+    <tr><td>18</td><td>L6 Output</td><td>Output DLP + ReBAC-gated token restore</td><td><code>output_rails.py</code></td></tr>
+    <tr><td>19</td><td>L6</td><td>Markdown image/link exfiltration filter</td><td><code>output_rails.py</code></td></tr>
+    <tr><td>20</td><td>L6</td><td>Groundedness: citations in retrieved set, no hallucinated codes</td><td><code>output_rails.py</code></td></tr>
+    <tr><td>21</td><td>L6</td><td>Per-call canary token in the system prompt</td><td><code>llm_router.py</code></td></tr>
+    <tr><td>22</td><td>L6</td><td>JSON-Schema validation with automatic re-ask + HTML/XSS encoding</td><td><code>output_rails.py</code>, <code>clinician_brief.py</code></td></tr>
+    <tr><td>23</td><td>L6</td><td>AI-generated disclosure label on every output</td><td><code>output_rails.py</code></td></tr>
+    <tr><td>24</td><td>L6</td><td>OTel spans + Sigma-style SIEM events + red-team CI / Go-Live gate</td><td><code>audit.py</code>, <code>tests/</code></td></tr>
+  </table>
+</section>
+
+<section id="compliance">
+  <h2>14. Compliance mapping</h2>
+  <table>
+    <tr><th>Framework</th><th>How AuthPilot addresses it</th></tr>
+    <tr><td>HIPAA</td><td>Minimum necessary (de-identified view for MCP, tokenised prompts), de-identification (vault), audit trail (SIEM events, PHI reveal logging)</td></tr>
+    <tr><td>India DPDP Act 2023 &amp; Rules 2025</td><td>Right to erasure, purpose limitation (topic rails), Aadhaar treated as PHI (Verhoeff-validated)</td></tr>
+    <tr><td>EU AI Act (high-risk)</td><td>Human oversight (mandatory HITL), transparency (AI label), logging</td></tr>
+    <tr><td>OWASP LLM Top 10 (2025)</td><td>LLM01 injection, LLM02 sensitive info, LLM05 output handling, LLM06 excessive agency, LLM08 vector weaknesses, LLM10 unbounded consumption</td></tr>
+  </table>
+</section>
+
+<section id="kpis">
+  <h2>15. KPIs &amp; quality gates</h2>
+  <table>
+    <tr><th>KPI / gate</th><th>Source</th><th>Target</th></tr>
+    <tr><td>Triage prep time per claim</td><td><code>memo.processing_ms</code>, <code>/api/v1/kpis</code></td><td>Seconds instead of the manual baseline</td></tr>
+    <tr><td>HITL coverage on denials</td><td><code>/api/v1/kpis</code></td><td>100%</td></tr>
+    <tr><td>Groundedness</td><td><code>memo.groundedness.score</code></td><td>≥ 0.95</td></tr>
+    <tr><td>Hallucinated codes</td><td><code>memo.groundedness.hallucinated_codes</code></td><td>0</td></tr>
+    <tr><td>Red-team pass rate</td><td><code>scripts/run_redteam.py</code></td><td>≥ 90% (currently 25/25)</td></tr>
+    <tr><td>PHI leaks in prompts</td><td>Red-team <code>PIPE-PHI</code></td><td>0</td></tr>
+    <tr><td>Test suite</td><td><code>pytest</code></td><td>70/67 pass, on SQLite and PostgreSQL</td></tr>
+    <tr><td>Decision deadlines met</td><td>Insights → Deadline risk</td><td>0 overdue (72 h urgent, 7 days standard)</td></tr>
+    <tr><td>Clinician override rate</td><td>Insights → Overrides</td><td>Tracked; high rates flag prompt or policy issues</td></tr>
+  </table>
+</section>
+
+<section id="ops">
+  <h2>16. Operational procedures</h2>
+  <h3>Before every commit</h3>
+<pre><code>.\.venv\Scripts\python.exe -m pytest tests\test_guardrails_24.py -v
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe scripts\run_redteam.py</code></pre>
+  <h3>What survives a restart</h3>
+  <p>Restarting the API, the UI or the PC does <b>not</b> clear data. Claims, determinations, sign-offs, the PII vault, policies (ChromaDB) and logs are stored in PostgreSQL / SQLite, <code>data/chroma</code> and <code>logs/</code>. At startup the API only creates missing tables and loads the sample claims if the claims table is empty. Admin-panel choices (disabled models, mode lock and default, live database) are kept in <code>data/runtime/admin_settings.json</code> and also survive. Only runtime state resets: a user's LLM mode switch (back to the admin default or <code>.env</code>), the circuit breaker, rate-limit counters, and the UI sign-in (sign in again).</p>
+  <h3>Reset to a clean slate (before a demo)</h3>
+<pre><code>.\reset_demo.ps1                    # database in use; asks you to type YES
+.\reset_demo.ps1 --db both --yes    # PostgreSQL and SQLite, no prompt
+.\reset_demo.ps1 --reset-admin-settings   # also back to .env LLM/DB defaults (restart the API after)</code></pre>
+  <p>Drops and recreates all app tables, reloads the 13 sample claims (10 JSON + 3 FHIR), and moves <code>logs/*.jsonl</code> to <code>logs/archive/&lt;timestamp&gt;/</code> (use <code>--keep-logs</code> to skip). The policy index is kept. Or use Admin → Seed or wipe in the UI. To keep history, reset only SQLite and switch to it for the demo, or back up PostgreSQL first: see <a href="#howto">section 6a, "Reset, reload and keeping history"</a>.</p>
+  <ul>
+    <li>SQLite: delete <code>data/claims_mock.db</code>, <code>data/chroma/</code> and <code>logs/*.jsonl</code>, then run <code>scripts/seed.py</code>.</li>
+    <li>PostgreSQL: run <code>scripts/seed.py --reset</code>; it drops and recreates the tables, view and grants, then reloads the synthetic data (all determinations, sign-offs and submitted claims are deleted). Without <code>--reset</code>, <code>seed.py</code> keeps existing data and only re-loads the 10 sample claims.</li>
+  </ul>
+  <h3>Switch LLM behaviour for a demo</h3>
+  <ul>
+    <li>Easiest: use the sidebar mode switch, or sign in as Admin and disable a model for a few minutes (no restart needed).</li>
+    <li>Force the local fallback: <code>LLM_PROVIDER_MODE=ollama</code>.</li>
+    <li>Show the deterministic last resort: <code>LLM_PROVIDER_MODE=offline</code> (memos show <i>Drafted by</i> = <code>rules_engine</code>).</li>
+    <li>Restart the API after changing <code>.env</code>.</li>
+  </ul>
+  <h3>Changing MCP configuration</h3>
+  <p>Any change to <code>.mcp.json</code> needs a review, then <code>python scripts/pin_mcp.py</code>. Unpinned or drifted servers fail control 15.</p>
+  <h3>Secrets</h3>
+  <p><code>.env</code>, <code>data/.vault_key</code>, the databases and logs are git-ignored. Claude Code is denied read access to <code>.env</code> and the vault key.</p>
+</section>
+
+<section id="trouble">
+  <h2>17. Troubleshooting</h2>
+  <table>
+    <tr><th>Symptom</th><th>Fix</th></tr>
+    <tr><td>Memo shows <i>Drafted by</i> = <code>rules_engine</code></td><td>No LLM reachable. Run <code>scripts/check_llm.py</code>; it prints the Claude and Ollama errors.</td></tr>
+    <tr><td><code>Egress to 'x' is not in the allowlist</code></td><td>Add the host to <code>EGRESS_ALLOWLIST</code> in <code>.env</code>.</td></tr>
+    <tr><td>UI cannot reach the API</td><td>Start <code>run_api</code> first; check <code>API_BASE_URL</code>.</td></tr>
+    <tr><td><code>password authentication failed for user "postgres"</code></td><td>Use the password set when installing PostgreSQL, URL-encoded with <code>[uri]::EscapeDataString()</code>. Check the port (5432) matches the running server version.</td></tr>
+    <tr><td>Ollama model not found</td><td><code>ollama pull &lt;model&gt;</code>, or change the model in <code>.env</code>; the router falls back to <code>OLLAMA_MODEL</code>.</td></tr>
+    <tr><td>Triage takes 20–40 s or the sidebar shows Ollama in use</td><td>The Claude proxy sometimes takes over 15 s; slow answers count toward the circuit breaker and timeouts fail over to Ollama (slow on CPU). Set <code>LLM_TIMEOUT_SECONDS=60</code> and <code>LATENCY_SPIKE_SECONDS=30</code> in <code>.env</code> and restart the API.</td></tr>
+    <tr><td>UI slow on every click</td><td>Use the current UI (one section rendered at a time) and keep <code>localhost</code> URLs: the app now calls <code>127.0.0.1</code> directly to avoid the 2 s IPv6 retry on Windows.</td></tr>
+    <tr><td>A model or mode option is missing from the sidebar</td><td>The admin disabled that model or locked switching. Sign in as Admin → LLM providers / LLM mode policy.</td></tr>
+    <tr><td>New look or features not showing</td><td>Restart the UI (<code>.\run_ui.ps1</code>); Streamlit does not reload <code>ui/theme.py</code> on its own.</td></tr>
+    <tr><td>Queue or Insights look a few seconds old</td><td>Lists are cached for 15–30 s to keep clicks fast; any triage, sign-off or submit clears the cache immediately.</td></tr>
+    <tr><td>PowerShell blocks scripts</td><td><code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code></td></tr>
+    <tr><td>Claude Code hook blocks a command</td><td>The PreToolUse PHI hook found PHI-shaped data outside <code>data/</code> or <code>tests/</code>. Use synthetic fixtures.</td></tr>
+  </table>
+</section>
+
+<section id="layout">
+  <h2>18. Repository layout</h2>
+<pre><code>app/
+  config.py            .env loader (single source of truth)
+  llm_router.py        Claude → Ollama → rules engine; breaker, canary, PHI gate
+  main.py              FastAPI gateway
+  admin.py             admin settings: providers, mode policy, DB switch, seeding
+  fhir.py, codes.py, db.py, evals.py, notify.py
+  agents/              intake.py, policy_rag.py, clinician_brief.py, rules_engine.py, copilot_qa.py, graph.py
+  guardrails/          gateway, pii_vault, input_rails, rebac, sanitiser, memory, tool_policy,
+                       mcp_security, sandbox, output_rails, audit, middleware
+  rag/store.py         ChromaDB policy store with ReBAC filtering
+ui/streamlit_app.py    Clinician HITL dashboard (+ theme.py: CSS, badges, banners)
+data/                  synthetic claims, FHIR bundles, policies, criteria, code reference, ReBAC, red-team set
+tests/                 70 tests incl. test_guardrails_24.py and test_eval_gate.py
+reset_demo.ps1         wipe + reseed demo data
+scripts/               setup_postgres, seed, reset_demo, check_llm, triage_cli, run_redteam, pin_mcp, export_openapi, hooks
+docs/                  this runbook, presentation guide, LOCAL_SETUP, SPEC_TRACEABILITY, TEAM, openapi.json
+.claude/               skills, subagents, commands, settings (hooks, permissions)
+.mcp.json, mcp_pins.json, CLAUDE.md</code></pre>
+  <p>See also <a href="presentation_guide.html">presentation_guide.html</a> for the demo script, test plan, internals and Q&amp;A.</p>
+</section>
+
+</main>
+</div>
+</body>
+</html>

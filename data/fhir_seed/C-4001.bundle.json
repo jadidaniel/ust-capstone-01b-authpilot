@@ -1,0 +1,205 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "id": "bundle-C-4001",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-C-4001",
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "MRN-SYN-040011"
+          },
+          {
+            "system": "http://hl7.org/fhir/sid/us-ssn",
+            "value": "541-27-6630"
+          }
+        ],
+        "name": [
+          {
+            "text": "Tobias Wrenfield",
+            "given": [
+              "Tobias"
+            ],
+            "family": "Wrenfield"
+          }
+        ],
+        "birthDate": "1979-05-22",
+        "telecom": [
+          {
+            "system": "phone",
+            "value": "555-610-4471"
+          },
+          {
+            "system": "email",
+            "value": "tobias.w@example.org"
+          }
+        ],
+        "address": [
+          {
+            "text": "77 Makebelieve Rd, Eastmoor, ZZ 00041"
+          }
+        ],
+        "meta": {
+          "tag": [
+            {
+              "code": "SYNTHETIC",
+              "display": "Synthetic test data - not a real patient"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-C-4001",
+        "status": "active",
+        "beneficiary": {
+          "reference": "Patient/pat-C-4001"
+        },
+        "payor": [
+          {
+            "identifier": {
+              "value": "PAYER-A"
+            }
+          }
+        ],
+        "class": [
+          {
+            "type": {
+              "text": "plan"
+            },
+            "value": "Gold"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Claim",
+        "id": "C-4001",
+        "status": "active",
+        "use": "preauthorization",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+              "code": "professional"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/pat-C-4001"
+        },
+        "provider": {
+          "identifier": {
+            "system": "http://hl7.org/fhir/sid/us-npi",
+            "value": "1999999914"
+          },
+          "display": "Synthetic Ortho Group"
+        },
+        "priority": {
+          "coding": [
+            {
+              "code": "normal"
+            }
+          ]
+        },
+        "insurance": [
+          {
+            "sequence": 1,
+            "focal": true,
+            "coverage": {
+              "reference": "Coverage/cov-C-4001"
+            }
+          }
+        ],
+        "diagnosis": [
+          {
+            "sequence": 1,
+            "diagnosisCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/sid/icd-10-cm",
+                  "code": "M17.12"
+                }
+              ]
+            }
+          }
+        ],
+        "item": [
+          {
+            "sequence": 1,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://www.ama-assn.org/go/cpt",
+                  "code": "73721"
+                }
+              ]
+            }
+          }
+        ],
+        "supportingInfo": [
+          {
+            "sequence": 1,
+            "category": {
+              "text": "clinical-notes"
+            },
+            "valueString": "Left knee pain for 5 months. Completed 10 weeks of physical therapy and NSAIDs without relief. Weight-bearing X-ray shows lateral joint space narrowing. Requesting MRI left knee."
+          },
+          {
+            "sequence": 2,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "conservative_therapy_weeks"
+                }
+              ]
+            },
+            "valueQuantity": {
+              "value": 10
+            }
+          },
+          {
+            "sequence": 3,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "prior_imaging"
+                }
+              ]
+            },
+            "valueString": "list:xray"
+          },
+          {
+            "sequence": 4,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "red_flags"
+                }
+              ]
+            },
+            "valueString": "list:"
+          }
+        ]
+      }
+    }
+  ]
+}

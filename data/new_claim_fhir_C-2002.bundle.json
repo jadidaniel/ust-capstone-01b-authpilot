@@ -1,0 +1,186 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "id": "bundle-C-2002",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-C-2002",
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "MRN-SYN-009202"
+          }
+        ],
+        "name": [
+          {
+            "text": "Tobias Wrenfield",
+            "given": [
+              "Tobias"
+            ],
+            "family": "Wrenfield"
+          }
+        ],
+        "birthDate": "1980-02-09",
+        "telecom": [
+          {
+            "system": "phone",
+            "value": "555-402-6611"
+          },
+          {
+            "system": "email",
+            "value": "tobias.w@example.org"
+          }
+        ],
+        "address": [
+          {
+            "text": "88 Placeholder Rd, Riverdale, ZZ 00002"
+          }
+        ],
+        "meta": {
+          "tag": [
+            {
+              "code": "SYNTHETIC",
+              "display": "Synthetic test data - not a real patient"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-C-2002",
+        "status": "active",
+        "beneficiary": {
+          "reference": "Patient/pat-C-2002"
+        },
+        "payor": [
+          {
+            "identifier": {
+              "value": "PAYER-B"
+            }
+          }
+        ],
+        "class": [
+          {
+            "type": {
+              "text": "plan"
+            },
+            "value": "Silver"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Claim",
+        "id": "C-2002",
+        "status": "active",
+        "use": "preauthorization",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+              "code": "professional"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/pat-C-2002"
+        },
+        "provider": {
+          "identifier": {
+            "system": "http://hl7.org/fhir/sid/us-npi",
+            "value": "1999999903"
+          },
+          "display": "Synthetic Spine Clinic"
+        },
+        "priority": {
+          "coding": [
+            {
+              "code": "normal"
+            }
+          ]
+        },
+        "insurance": [
+          {
+            "sequence": 1,
+            "focal": true,
+            "coverage": {
+              "reference": "Coverage/cov-C-2002"
+            }
+          }
+        ],
+        "diagnosis": [
+          {
+            "sequence": 1,
+            "diagnosisCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/sid/icd-10-cm",
+                  "code": "M54.16"
+                }
+              ]
+            }
+          }
+        ],
+        "item": [
+          {
+            "sequence": 1,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://www.ama-assn.org/go/cpt",
+                  "code": "72148"
+                }
+              ]
+            }
+          }
+        ],
+        "supportingInfo": [
+          {
+            "sequence": 1,
+            "category": {
+              "text": "clinical-notes"
+            },
+            "valueString": "Lumbar radiculopathy with right leg pain for 3 months. Completed 8 weeks of physical therapy and a home exercise program without relief. No bowel or bladder symptoms. Requesting MRI lumbar spine without contrast."
+          },
+          {
+            "sequence": 2,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "conservative_therapy_weeks"
+                }
+              ]
+            },
+            "valueQuantity": {
+              "value": 8
+            }
+          },
+          {
+            "sequence": 3,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "red_flags"
+                }
+              ]
+            },
+            "valueString": "list:"
+          }
+        ]
+      }
+    }
+  ]
+}

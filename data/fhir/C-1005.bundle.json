@@ -1,0 +1,188 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "id": "bundle-C-1005",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-C-1005",
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "MRN-SYN-003377"
+          },
+          {
+            "system": "http://hl7.org/fhir/sid/us-ssn",
+            "value": "377-21-8890"
+          }
+        ],
+        "name": [
+          {
+            "text": "Wen Okonkwo",
+            "given": [
+              "Wen"
+            ],
+            "family": "Okonkwo"
+          }
+        ],
+        "birthDate": "1979-09-09",
+        "telecom": [
+          {
+            "system": "phone",
+            "value": "555-310-9922"
+          },
+          {
+            "system": "email",
+            "value": "wen.o@example.com"
+          }
+        ],
+        "address": [
+          {
+            "text": "88 Sample St, Hilltown, ZZ 00005"
+          }
+        ],
+        "meta": {
+          "tag": [
+            {
+              "code": "SYNTHETIC",
+              "display": "Synthetic test data - not a real patient"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-C-1005",
+        "status": "active",
+        "beneficiary": {
+          "reference": "Patient/pat-C-1005"
+        },
+        "payor": [
+          {
+            "identifier": {
+              "value": "PAYER-B"
+            }
+          }
+        ],
+        "class": [
+          {
+            "type": {
+              "text": "plan"
+            },
+            "value": "Silver"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Claim",
+        "id": "C-1005",
+        "status": "active",
+        "use": "preauthorization",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+              "code": "professional"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/pat-C-1005"
+        },
+        "provider": {
+          "identifier": {
+            "system": "http://hl7.org/fhir/sid/us-npi",
+            "value": "1999999905"
+          },
+          "display": "Synthetic Spine Associates"
+        },
+        "priority": {
+          "coding": [
+            {
+              "code": "normal"
+            }
+          ]
+        },
+        "insurance": [
+          {
+            "sequence": 1,
+            "focal": true,
+            "coverage": {
+              "reference": "Coverage/cov-C-1005"
+            }
+          }
+        ],
+        "diagnosis": [
+          {
+            "sequence": 1,
+            "diagnosisCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/sid/icd-10-cm",
+                  "code": "M54.16"
+                }
+              ]
+            }
+          }
+        ],
+        "item": [
+          {
+            "sequence": 1,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://www.ama-assn.org/go/cpt",
+                  "code": "72148"
+                }
+              ]
+            }
+          }
+        ],
+        "supportingInfo": [
+          {
+            "sequence": 1,
+            "category": {
+              "text": "clinical-notes"
+            },
+            "valueString": "Lumbar radiculopathy, right L5 distribution. Duration of conservative care not documented. Requesting MRI lumbar spine without contrast."
+          },
+          {
+            "sequence": 2,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "conservative_therapy_weeks"
+                }
+              ]
+            },
+            "valueString": "unknown"
+          },
+          {
+            "sequence": 3,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "red_flags"
+                }
+              ]
+            },
+            "valueString": "list:"
+          }
+        ]
+      }
+    }
+  ]
+}

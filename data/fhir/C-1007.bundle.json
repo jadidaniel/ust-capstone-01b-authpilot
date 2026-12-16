@@ -1,0 +1,205 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "id": "bundle-C-1007",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-C-1007",
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "MRN-SYN-002208"
+          },
+          {
+            "system": "http://hl7.org/fhir/sid/us-ssn",
+            "value": "530-48-6612"
+          }
+        ],
+        "name": [
+          {
+            "text": "Rufus Pemberton",
+            "given": [
+              "Rufus"
+            ],
+            "family": "Pemberton"
+          }
+        ],
+        "birthDate": "1984-12-25",
+        "telecom": [
+          {
+            "system": "phone",
+            "value": "555-118-2299"
+          },
+          {
+            "system": "email",
+            "value": "rufus.p@example.com"
+          }
+        ],
+        "address": [
+          {
+            "text": "19 Test Terrace, Oakridge, ZZ 00007"
+          }
+        ],
+        "meta": {
+          "tag": [
+            {
+              "code": "SYNTHETIC",
+              "display": "Synthetic test data - not a real patient"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-C-1007",
+        "status": "active",
+        "beneficiary": {
+          "reference": "Patient/pat-C-1007"
+        },
+        "payor": [
+          {
+            "identifier": {
+              "value": "PAYER-A"
+            }
+          }
+        ],
+        "class": [
+          {
+            "type": {
+              "text": "plan"
+            },
+            "value": "Gold"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Claim",
+        "id": "C-1007",
+        "status": "active",
+        "use": "preauthorization",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+              "code": "professional"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/pat-C-1007"
+        },
+        "provider": {
+          "identifier": {
+            "system": "http://hl7.org/fhir/sid/us-npi",
+            "value": "1999999907"
+          },
+          "display": "Synthetic Imaging LLC"
+        },
+        "priority": {
+          "coding": [
+            {
+              "code": "normal"
+            }
+          ]
+        },
+        "insurance": [
+          {
+            "sequence": 1,
+            "focal": true,
+            "coverage": {
+              "reference": "Coverage/cov-C-1007"
+            }
+          }
+        ],
+        "diagnosis": [
+          {
+            "sequence": 1,
+            "diagnosisCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/sid/icd-10-cm",
+                  "code": "M17.1X9Z"
+                }
+              ]
+            }
+          }
+        ],
+        "item": [
+          {
+            "sequence": 1,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://www.ama-assn.org/go/cpt",
+                  "code": "7372"
+                }
+              ]
+            }
+          }
+        ],
+        "supportingInfo": [
+          {
+            "sequence": 1,
+            "category": {
+              "text": "clinical-notes"
+            },
+            "valueString": "Right knee pain, 9 weeks therapy. Codes on the submission appear malformed."
+          },
+          {
+            "sequence": 2,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "conservative_therapy_weeks"
+                }
+              ]
+            },
+            "valueQuantity": {
+              "value": 9
+            }
+          },
+          {
+            "sequence": 3,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "prior_imaging"
+                }
+              ]
+            },
+            "valueString": "list:xray"
+          },
+          {
+            "sequence": 4,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "red_flags"
+                }
+              ]
+            },
+            "valueString": "list:"
+          }
+        ]
+      }
+    }
+  ]
+}

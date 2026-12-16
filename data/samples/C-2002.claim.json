@@ -1,0 +1,31 @@
+{
+  "claim_id": "C-2002",
+  "payer_id": "PAYER-B",
+  "plan_tier": "Silver",
+  "urgency": "routine",
+  "patient": {
+    "name": "Sunniva Achterberg",
+    "mrn": "MRN-SYN-020022",
+    "dob": "1984-12-03",
+    "ssn": "366-18-2047",
+    "aadhaar": "3456 7890 1238",
+    "phone": "+91 91234 56780",
+    "email": "sunniva.a@example.in",
+    "address": "5 Pretend Nagar, Pune, ZZ 411000"
+  },
+  "provider": {
+    "npi": "1999999912",
+    "name": "Synthetic Spine Clinic"
+  },
+  "diagnosis_codes": [
+    "M54.16"
+  ],
+  "procedure_codes": [
+    "72148"
+  ],
+  "clinical_facts": {
+    "conservative_therapy_weeks": 8,
+    "red_flags": []
+  },
+  "clinical_notes": "Lumbar radiculopathy with left leg pain for 3 months. Completed 8 weeks of physical therapy and NSAIDs without improvement. No bowel or bladder symptoms. Requesting MRI lumbar spine."
+}

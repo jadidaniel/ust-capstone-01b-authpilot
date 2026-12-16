@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "claims_db": {
+      "command": "uvx",
+      "args": ["mcp-server-sqlite==2025.4.25", "--db-path", "./data/claims_mock.db"]
+    },
+    "policy_docs": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem@2.4.3", "./data/payer_policies"]
+    }
+  }
+}

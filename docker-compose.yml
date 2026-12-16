@@ -1,0 +1,78 @@
+# AuthPilot on Docker Desktop:  docker compose up -d --build   →  UI http://localhost:8501 · API http://localhost:8000/docs
+# Uses your existing .env for the LLM settings. The lines under "environment:" override only what must differ
+# inside containers (database host, Ollama host, API URL). Your normal .venv setup is not touched.
+name: authpilot
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: claims_mock
+      POSTGRES_USER: copilot_app
+      POSTGRES_PASSWORD: ${DOCKER_PG_PASSWORD:-authpilot-docker}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/10-readonly-user.sql:ro
+    ports:
+      - "127.0.0.1:${DOCKER_PG_PORT:-5433}:5432"   # 5433 on the host so it never clashes with a local PostgreSQL on 5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U copilot_app -d claims_mock"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    image: authpilot:latest
+    env_file: .env
+    environment:
+      APP_ENV_FILE: none
+      DB_BACKEND: auto
+      DATABASE_URL: postgresql://copilot_app:${DOCKER_PG_PASSWORD:-authpilot-docker}@db:5432/claims_mock
+      OLLAMA_BASE_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
+      API_BASE_URL: http://api:8000
+      # writable state in the "state" volume (overrides any local paths in .env)
+      SQLITE_PATH: /var/lib/authpilot/claims_mock.db
+      CHROMA_DIR: /var/lib/authpilot/chroma
+      LOG_DIR: /var/lib/authpilot/logs
+      ADMIN_SETTINGS_PATH: /var/lib/authpilot/runtime/admin_settings.json
+      DATA_DIR: /app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - state:/var/lib/authpilot
+    ports:
+      - "127.0.0.1:${DOCKER_API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ui:
+    image: authpilot:latest   # same image the api service builds
+    pull_policy: never        # never look for it on Docker Hub; "up --build" builds it via the api service
+    env_file: .env
+    environment:
+      APP_ENV_FILE: none
+      API_BASE_URL: http://api:8000
+      DATA_DIR: /app/data
+      # containers run on UTC: show times in this zone (set DISPLAY_TIMEZONE in .env to change it)
+      DISPLAY_TIMEZONE: ${DISPLAY_TIMEZONE:-Asia/Kolkata}
+    command: ["python", "-m", "streamlit", "run", "ui/streamlit_app.py",
+              "--server.address", "0.0.0.0", "--server.port", "8501", "--server.headless", "true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    ports:
+      - "127.0.0.1:${DOCKER_UI_PORT:-8501}:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:    # PostgreSQL data (claims, determinations, sign-offs, vault)
+  state:     # vault key, ChromaDB, SQLite fallback, admin settings, audit logs

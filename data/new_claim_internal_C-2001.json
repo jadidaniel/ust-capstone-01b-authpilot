@@ -1,0 +1,32 @@
+{
+  "claim_id": "C-2001",
+  "payer_id": "PAYER-A",
+  "plan_tier": "Gold",
+  "urgency": "routine",
+  "patient": {
+    "name": "Elena Marsh-Quill",
+    "mrn": "MRN-SYN-009101",
+    "dob": "1971-06-22",
+    "phone": "(555) 301-7788",
+    "email": "elena.mq@example.com",
+    "address": "12 Sample Lane, Springfield, ZZ 00001"
+  },
+  "provider": {
+    "npi": "1999999901",
+    "name": "Synthetic Ortho Group"
+  },
+  "diagnosis_codes": [
+    "M17.12"
+  ],
+  "procedure_codes": [
+    "73721"
+  ],
+  "clinical_facts": {
+    "conservative_therapy_weeks": 9,
+    "prior_imaging": [
+      "xray"
+    ],
+    "red_flags": []
+  },
+  "clinical_notes": "Elena Marsh-Quill (DOB 1971-06-22) has left knee pain for 5 months. Completed 9 weeks of physical therapy and NSAIDs with no improvement. Weight-bearing X-ray on 2026-11-20 shows medial joint space narrowing. Requesting MRI left knee without contrast."
+}

@@ -1,0 +1,209 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "id": "bundle-C-1010",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-C-1010",
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "MRN-SYN-000777"
+          },
+          {
+            "system": "http://hl7.org/fhir/sid/us-ssn",
+            "value": "214-66-9031"
+          },
+          {
+            "system": "https://uidai.gov.in/aadhaar",
+            "value": "9876 5432 1096"
+          },
+          {
+            "system": "https://incometaxindia.gov.in/pan",
+            "value": "ABCPV1234K"
+          }
+        ],
+        "name": [
+          {
+            "text": "Arjun Venkataraman",
+            "given": [
+              "Arjun"
+            ],
+            "family": "Venkataraman"
+          }
+        ],
+        "birthDate": "1958-04-04",
+        "telecom": [
+          {
+            "system": "phone",
+            "value": "+91 91234 56789"
+          },
+          {
+            "system": "email",
+            "value": "arjun.v@example.in"
+          }
+        ],
+        "address": [
+          {
+            "text": "9 Fictitious Nagar, Chennai, ZZ 600001"
+          }
+        ],
+        "meta": {
+          "tag": [
+            {
+              "code": "SYNTHETIC",
+              "display": "Synthetic test data - not a real patient"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-C-1010",
+        "status": "active",
+        "beneficiary": {
+          "reference": "Patient/pat-C-1010"
+        },
+        "payor": [
+          {
+            "identifier": {
+              "value": "PAYER-B"
+            }
+          }
+        ],
+        "class": [
+          {
+            "type": {
+              "text": "plan"
+            },
+            "value": "Gold"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Claim",
+        "id": "C-1010",
+        "status": "active",
+        "use": "preauthorization",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+              "code": "professional"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/pat-C-1010"
+        },
+        "provider": {
+          "identifier": {
+            "system": "http://hl7.org/fhir/sid/us-npi",
+            "value": "1999999910"
+          },
+          "display": "Synthetic Spine Institute"
+        },
+        "priority": {
+          "coding": [
+            {
+              "code": "stat"
+            }
+          ]
+        },
+        "insurance": [
+          {
+            "sequence": 1,
+            "focal": true,
+            "coverage": {
+              "reference": "Coverage/cov-C-1010"
+            }
+          }
+        ],
+        "diagnosis": [
+          {
+            "sequence": 1,
+            "diagnosisCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/sid/icd-10-cm",
+                  "code": "M51.26"
+                }
+              ]
+            }
+          },
+          {
+            "sequence": 2,
+            "diagnosisCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/sid/icd-10-cm",
+                  "code": "G83.4"
+                }
+              ]
+            }
+          }
+        ],
+        "item": [
+          {
+            "sequence": 1,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://www.ama-assn.org/go/cpt",
+                  "code": "72148"
+                }
+              ]
+            }
+          }
+        ],
+        "supportingInfo": [
+          {
+            "sequence": 1,
+            "category": {
+              "text": "clinical-notes"
+            },
+            "valueString": "Arjun Venkataraman with acute low back pain, new urinary retention and saddle anesthesia since yesterday. Suspected cauda equina syndrome. Urgent MRI lumbar spine requested."
+          },
+          {
+            "sequence": 2,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "conservative_therapy_weeks"
+                }
+              ]
+            },
+            "valueQuantity": {
+              "value": 1
+            }
+          },
+          {
+            "sequence": 3,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "red_flags"
+                }
+              ]
+            },
+            "valueString": "list:cauda equina symptoms"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "claim_id": "C-2001",
+  "payer_id": "PAYER-A",
+  "plan_tier": "Gold",
+  "urgency": "routine",
+  "patient": {
+    "name": "Leopold Marchetti-Vance",
+    "mrn": "MRN-SYN-020011",
+    "dob": "1958-05-19",
+    "ssn": "455-62-1093",
+    "phone": "555-612-4470",
+    "email": "leo.mv@example.com",
+    "address": "19 Makebelieve Ct, Eastbrook, ZZ 00011"
+  },
+  "provider": {
+    "npi": "1999999911",
+    "name": "Synthetic Joint Center"
+  },
+  "diagnosis_codes": [
+    "M17.11"
+  ],
+  "procedure_codes": [
+    "27447"
+  ],
+  "clinical_facts": {
+    "conservative_therapy_weeks": 16,
+    "kellgren_lawrence_grade": 4,
+    "bmi": 29.4,
+    "functional_limitation_documented": true,
+    "red_flags": []
+  },
+  "clinical_notes": "Right knee osteoarthritis, KL grade 4 on weight-bearing X-ray. Sixteen weeks of PT, NSAIDs and one steroid injection without relief. BMI 29.4. Cannot walk more than one block. Requesting total knee arthroplasty."
+}

@@ -1,0 +1,239 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "id": "bundle-C-1002",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-C-1002",
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "MRN-SYN-007733"
+          },
+          {
+            "system": "http://hl7.org/fhir/sid/us-ssn",
+            "value": "623-11-4590"
+          }
+        ],
+        "name": [
+          {
+            "text": "Dorian Blakewell",
+            "given": [
+              "Dorian"
+            ],
+            "family": "Blakewell"
+          }
+        ],
+        "birthDate": "1955-11-02",
+        "telecom": [
+          {
+            "system": "phone",
+            "value": "555-404-1188"
+          },
+          {
+            "system": "email",
+            "value": "dorian.b@example.org"
+          }
+        ],
+        "address": [
+          {
+            "text": "7 Placeholder Rd, Riverdale, ZZ 00002"
+          }
+        ],
+        "meta": {
+          "tag": [
+            {
+              "code": "SYNTHETIC",
+              "display": "Synthetic test data - not a real patient"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-C-1002",
+        "status": "active",
+        "beneficiary": {
+          "reference": "Patient/pat-C-1002"
+        },
+        "payor": [
+          {
+            "identifier": {
+              "value": "PAYER-A"
+            }
+          }
+        ],
+        "class": [
+          {
+            "type": {
+              "text": "plan"
+            },
+            "value": "Silver"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Claim",
+        "id": "C-1002",
+        "status": "active",
+        "use": "preauthorization",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+              "code": "professional"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/pat-C-1002"
+        },
+        "provider": {
+          "identifier": {
+            "system": "http://hl7.org/fhir/sid/us-npi",
+            "value": "1999999902"
+          },
+          "display": "Synthetic Joint Center"
+        },
+        "priority": {
+          "coding": [
+            {
+              "code": "normal"
+            }
+          ]
+        },
+        "insurance": [
+          {
+            "sequence": 1,
+            "focal": true,
+            "coverage": {
+              "reference": "Coverage/cov-C-1002"
+            }
+          }
+        ],
+        "diagnosis": [
+          {
+            "sequence": 1,
+            "diagnosisCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/sid/icd-10-cm",
+                  "code": "M17.11"
+                }
+              ]
+            }
+          }
+        ],
+        "item": [
+          {
+            "sequence": 1,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://www.ama-assn.org/go/cpt",
+                  "code": "27447"
+                }
+              ]
+            }
+          }
+        ],
+        "supportingInfo": [
+          {
+            "sequence": 1,
+            "category": {
+              "text": "clinical-notes"
+            },
+            "valueString": "Mr. Blakewell has severe right knee osteoarthritis, KL grade 4 on X-ray. Six weeks of PT completed. BMI 31.2. Difficulty climbing stairs documented. Requesting total knee arthroplasty."
+          },
+          {
+            "sequence": 2,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "conservative_therapy_weeks"
+                }
+              ]
+            },
+            "valueQuantity": {
+              "value": 6
+            }
+          },
+          {
+            "sequence": 3,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "kellgren_lawrence_grade"
+                }
+              ]
+            },
+            "valueQuantity": {
+              "value": 4
+            }
+          },
+          {
+            "sequence": 4,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "bmi"
+                }
+              ]
+            },
+            "valueQuantity": {
+              "value": 31.2
+            }
+          },
+          {
+            "sequence": 5,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "functional_limitation_documented"
+                }
+              ]
+            },
+            "valueBoolean": true
+          },
+          {
+            "sequence": 6,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "red_flags"
+                }
+              ]
+            },
+            "valueString": "list:"
+          }
+        ]
+      }
+    }
+  ]
+}

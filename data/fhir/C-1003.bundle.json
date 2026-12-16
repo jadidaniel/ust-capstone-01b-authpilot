@@ -1,0 +1,220 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "id": "bundle-C-1003",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-C-1003",
+        "identifier": [
+          {
+            "system": "urn:synthetic:mrn",
+            "value": "MRN-SYN-001290"
+          },
+          {
+            "system": "http://hl7.org/fhir/sid/us-ssn",
+            "value": "401-77-2210"
+          },
+          {
+            "system": "https://uidai.gov.in/aadhaar",
+            "value": "2345 6789 0124"
+          }
+        ],
+        "name": [
+          {
+            "text": "Priya Raghunathan",
+            "given": [
+              "Priya"
+            ],
+            "family": "Raghunathan"
+          }
+        ],
+        "birthDate": "1990-07-21",
+        "telecom": [
+          {
+            "system": "phone",
+            "value": "+91 98765 43210"
+          },
+          {
+            "system": "email",
+            "value": "priya.r@example.in"
+          }
+        ],
+        "address": [
+          {
+            "text": "12 Imaginary Lane, Kochi, ZZ 682000"
+          }
+        ],
+        "meta": {
+          "tag": [
+            {
+              "code": "SYNTHETIC",
+              "display": "Synthetic test data - not a real patient"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-C-1003",
+        "status": "active",
+        "beneficiary": {
+          "reference": "Patient/pat-C-1003"
+        },
+        "payor": [
+          {
+            "identifier": {
+              "value": "PAYER-A"
+            }
+          }
+        ],
+        "class": [
+          {
+            "type": {
+              "text": "plan"
+            },
+            "value": "Gold"
+          }
+        ]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Claim",
+        "id": "C-1003",
+        "status": "active",
+        "use": "preauthorization",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+              "code": "professional"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "Patient/pat-C-1003"
+        },
+        "provider": {
+          "identifier": {
+            "system": "http://hl7.org/fhir/sid/us-npi",
+            "value": "1999999903"
+          },
+          "display": "Synthetic Neuro Clinic"
+        },
+        "priority": {
+          "coding": [
+            {
+              "code": "stat"
+            }
+          ]
+        },
+        "insurance": [
+          {
+            "sequence": 1,
+            "focal": true,
+            "coverage": {
+              "reference": "Coverage/cov-C-1003"
+            }
+          }
+        ],
+        "diagnosis": [
+          {
+            "sequence": 1,
+            "diagnosisCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/sid/icd-10-cm",
+                  "code": "G43.909"
+                }
+              ]
+            }
+          },
+          {
+            "sequence": 2,
+            "diagnosisCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/sid/icd-10-cm",
+                  "code": "R29.818"
+                }
+              ]
+            }
+          }
+        ],
+        "item": [
+          {
+            "sequence": 1,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://www.ama-assn.org/go/cpt",
+                  "code": "70553"
+                }
+              ]
+            }
+          }
+        ],
+        "supportingInfo": [
+          {
+            "sequence": 1,
+            "category": {
+              "text": "clinical-notes"
+            },
+            "valueString": "Patient Priya Raghunathan, Aadhaar on file, presents with worsening migraine and new left arm weakness over 5 days. Focal neurological deficit on exam. Requesting MRI brain with and without contrast."
+          },
+          {
+            "sequence": 2,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "neuro_deficit"
+                }
+              ]
+            },
+            "valueBoolean": true
+          },
+          {
+            "sequence": 3,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "failed_treatment_weeks"
+                }
+              ]
+            },
+            "valueQuantity": {
+              "value": 2
+            }
+          },
+          {
+            "sequence": 4,
+            "category": {
+              "text": "clinical-fact"
+            },
+            "code": {
+              "coding": [
+                {
+                  "system": "urn:authpilot:clinical-fact",
+                  "code": "red_flags"
+                }
+              ]
+            },
+            "valueString": "list:new focal deficit"
+          }
+        ]
+      }
+    }
+  ]
+}
